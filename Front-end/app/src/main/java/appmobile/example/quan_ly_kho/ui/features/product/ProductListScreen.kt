@@ -33,6 +33,7 @@ import coil.compose.AsyncImage
 fun ProductListScreen(
     userRole: String = "",
     onAddProductClick: () -> Unit = {},
+    onProductClick: (ProductResponse) -> Unit = {},
     viewModel: ProductListViewModel = viewModel()
 ) {
     var searchText by remember { mutableStateOf("") }
@@ -238,7 +239,10 @@ fun ProductListScreen(
                     modifier = Modifier.fillMaxSize()
                 ) {
                     items(products, key = { it.id }) { product ->
-                        ProductCardItem(product = product)
+                        ProductCardItem(
+                            product = product,
+                            onClick = { onProductClick(product) }
+                        )
                     }
                 }
             }
@@ -247,11 +251,14 @@ fun ProductListScreen(
 }
 
 @Composable
-fun ProductCardItem(product: ProductResponse) {
+fun ProductCardItem(
+    product: ProductResponse,
+    onClick: () -> Unit = {}
+) {
     Card(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable { },
+            .clickable { onClick() },
         shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(containerColor = Color.White),
         elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)

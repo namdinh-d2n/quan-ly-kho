@@ -98,8 +98,9 @@ fun LoginScreen(
                 }
                 is LoginUiState.Success -> {
                     LaunchedEffect(uiState) {
-                        onLoginSuccess((uiState as LoginUiState.Success).user)
-
+                        val user = (uiState as LoginUiState.Success).user
+                        onLoginSuccess(user)
+                        viewModel.resetState()
                     }
                 }
                 else -> {}

@@ -43,6 +43,8 @@ fun MainNavigation(
     selectedTab: String = "home",
     onTabSelected: (String) -> Unit = {},
     onAddProductClick: () -> Unit = {},
+    onProductClick: (appmobile.example.quan_ly_kho.data.model.product.ProductResponse) -> Unit = {},
+    onCreateInboundClick: () -> Unit = {},
     onUnauthorizedAccess: () -> Unit = {},
     onLogout: () -> Unit = {}
 ) {
@@ -89,7 +91,8 @@ fun MainNavigation(
                 "products" -> {
                     ProductListScreen(
                         userRole = userRole,
-                        onAddProductClick = onAddProductClick
+                        onAddProductClick = onAddProductClick,
+                        onProductClick = onProductClick
                     )
                 }
 
@@ -97,6 +100,7 @@ fun MainNavigation(
                     // ST-1.02.4 & ST-1.02.5: Màn hình Giao dịch với các nút "Duyệt phiếu", "Xem báo cáo"
                     TransactionsScreen(
                         userRole = userRole,
+                        onCreateInboundClick = onCreateInboundClick,
                         onUnauthorizedAccess = onUnauthorizedAccess
                     )
                 }
@@ -130,11 +134,13 @@ private data class ReceiptSampleItem(
 @Composable
 private fun TransactionsScreen(
     userRole: String,
+    onCreateInboundClick: () -> Unit = {},
     onUnauthorizedAccess: () -> Unit
 ) {
     val context = LocalContext.current
     val canApprove = UserRole.canApproveReceipt(userRole)
     val canViewReport = UserRole.canViewReports(userRole)
+    val canImport = UserRole.canImportWarehouse(userRole)
 
     var receipts by remember {
         mutableStateOf(
@@ -196,11 +202,35 @@ private fun TransactionsScreen(
 
         HorizontalDivider()
 
-        Text(
-            text = "Danh sách phiếu cần xử lý",
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.Bold
-        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = "Danh sách phiếu cần xử lý",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold
+            )
+
+            Button(
+                onClick = {
+                    if (canImport) {
+                        onCreateInboundClick()
+                    } else {
+                        onUnauthorizedAccess()
+                    }
+                },
+                shape = RoundedCornerShape(10.dp),
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
+            ) {
+                Text(
+                    text = if (canImport) "+ Tạo phiếu nhập" else "🔒 Tạo phiếu nhập",
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.SemiBold
+                )
+            }
+        }
 
         LazyColumn(
             modifier = Modifier.fillMaxSize(),

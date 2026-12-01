@@ -211,6 +211,11 @@ namespace SupermarketAPI.Migrations
                     b.Property<decimal>("ImportPrice")
                         .HasColumnType("decimal(18, 2)");
 
+                    b.Property<bool>("IsLowStockWarning")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(false);
+
                     b.Property<int>("MinStockLevel")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("int")

@@ -25,6 +25,8 @@ public partial class Product
 
     public int MinStockLevel { get; set; }
 
+    public bool IsLowStockWarning { get; set; }
+
     public string? ImageUrl { get; set; }
 
     public DateTime CreatedAt { get; set; }
