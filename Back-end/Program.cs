@@ -9,6 +9,7 @@ using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi;
 
 using SupermarketAPI.Dbcontext;
+using SupermarketAPI.Services;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -59,8 +60,9 @@ builder.Services.AddAuthentication(options =>
 builder.Services.AddAuthorization();
 
 // =====================================================
-// 4. ĐĂNG KÝ CONTROLLERS
+// 4. ĐĂNG KÝ CONTROLLERS & SERVICES
 // =====================================================
+builder.Services.AddScoped<IReceiptCodeGeneratorService, ReceiptCodeGeneratorService>();
 builder.Services.AddControllers();
 
 // =====================================================
