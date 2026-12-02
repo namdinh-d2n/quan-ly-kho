@@ -10,7 +10,7 @@ using Microsoft.EntityFrameworkCore;
 using SupermarketAPI.Dbcontext;
 using SupermarketAPI.DTOs.Product;
 using SupermarketAPI.Models;
-
+using System.Text.RegularExpressions;
 namespace SupermarketAPI.Controllers.Products
 {
     [ApiController]
@@ -97,19 +97,31 @@ namespace SupermarketAPI.Controllers.Products
                     400
                 ));
             }
+
             var normalizedSku = dto.Sku.Trim();
-            var normalizedBarcode = string.IsNullOrWhiteSpace(dto.Barcode) ? null : dto.Barcode.Trim();
-            // Kiểm tra trùng Mã SKU
-            var isSkuExists = await _context.Products.AnyAsync(p => p.Sku == dto.Sku);
+            var normalizedBarcode = string.IsNullOrWhiteSpace(dto.Barcode)
+                ? null
+                : dto.Barcode.Trim().ToUpperInvariant();
+
+            // Kiểm tra trùng Mã SKU (dùng normalizedSku đã trim)
+            var isSkuExists = await _context.Products.AnyAsync(p => p.Sku == normalizedSku);
             if (isSkuExists)
             {
                 return BadRequest(ApiResponse<object>.ErrorResult(
-                    $"Mã SKU '{dto.Sku}' đã tồn tại trong hệ thống!", null, 400
+                    $"Mã SKU '{normalizedSku}' đã tồn tại trong hệ thống!", null, 400
                 ));
             }
-            // Kiểm tra trùng Mã vạch (chỉ kiểm tra khi người dùng có nhập)
+
+            // Kiểm tra định dạng và trùng lặp Mã vạch (chỉ kiểm tra khi người dùng có nhập)
             if (normalizedBarcode != null)
             {
+                if (!Regex.IsMatch(normalizedBarcode, @"^[A-Z0-9\-_]+$"))
+                {
+                    return BadRequest(ApiResponse<object>.ErrorResult(
+                        "Mã vạch chỉ chấp nhận chữ cái không dấu, số, dấu gạch ngang (-) và gạch dưới (_)!", null, 400
+                    ));
+                }
+
                 var isBarcodeExists = await _context.Products.AnyAsync(p => p.Barcode == normalizedBarcode);
                 if (isBarcodeExists)
                 {
@@ -118,6 +130,7 @@ namespace SupermarketAPI.Controllers.Products
                     ));
                 }
             }
+
             // Kiểm tra tồn tại Danh mục
             var categoryExists = await _context.Categories.AnyAsync(c => c.CategoryId == dto.CategoryId);
             if (!categoryExists)
@@ -151,7 +164,7 @@ namespace SupermarketAPI.Controllers.Products
             var product = new Product
             {
                 CategoryId = dto.CategoryId,
-                ProductName = dto.ProductName,
+                ProductName = dto.ProductName.Trim(),
                 Sku = normalizedSku,
                 Barcode = normalizedBarcode,
                 Unit = dto.Unit,
@@ -197,7 +210,6 @@ namespace SupermarketAPI.Controllers.Products
                 201
             ));
         }
-
         /// <summary>
         /// ST-2.02.1: Kiểm tra trùng lặp mã vạch (Barcode) ngay khi quét
         /// </summary>
