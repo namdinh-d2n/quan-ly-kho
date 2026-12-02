@@ -40,9 +40,11 @@ namespace SupermarketAPI.Controllers.Products
             if (!string.IsNullOrWhiteSpace(search))
             {
                 var keyword = search.Trim();
-                query = query.Where(p => p.ProductName.Contains(keyword) ||
-                                         p.Sku.Contains(keyword) ||
-                                         (p.Barcode != null && p.Barcode.Contains(keyword)));
+                query = query.Where(p =>
+                    p.ProductName.Contains(keyword) ||
+                    p.Sku.Contains(keyword) ||
+                    (p.Barcode != null && p.Barcode.Contains(keyword))
+                );
             }
 
             var products = await query
@@ -226,5 +228,67 @@ namespace SupermarketAPI.Controllers.Products
                 "Mã vạch hợp lệ!"
             ));
         }
+
+        [HttpGet("by-barcode")]
+        public async Task<IActionResult> GetByBarcode([FromQuery] string? code)
+        {
+            if (string.IsNullOrWhiteSpace(code))
+            {
+                return BadRequest(new { message = "Mã vạch không được để trống." });
+            }
+
+            var normalizedCode = code.Trim();
+
+            // Tìm khớp theo cả Barcode lẫn SKU để đảm bảo không sót dữ liệu cũ
+            var product = await _context.Products
+                .AsNoTracking()
+                .FirstOrDefaultAsync(p => p.Barcode == normalizedCode || p.Sku == normalizedCode);
+
+            if (product == null)
+            {
+                return NotFound(new { message = $"Không tìm thấy sản phẩm với mã: {normalizedCode}" });
+            }
+
+            return Ok(new
+            {
+                id = product.ProductId,
+                name = product.ProductName,
+                sku = product.Sku,
+                barcode = product.Barcode
+            });
+        }
+
+
+        [HttpGet("{id}")]
+        public async Task<IActionResult> GetProductById(int id)
+        {
+            var product = await _context.Products
+                .Include(p => p.Category) // Nếu có navigation property Category
+                .AsNoTracking()
+                .FirstOrDefaultAsync(p => p.ProductId == id);
+
+            if (product == null)
+            {
+                return NotFound(new { message = "Không tìm thấy sản phẩm." });
+            }
+
+            return Ok(new
+            {
+                id = product.ProductId,
+                name = product.ProductName,
+                sku = product.Sku,
+                barcode = product.Barcode,
+                categoryName = product.Category?.CategoryName ?? "Chưa phân loại",
+                unit = product.Unit ?? "Cái",
+                importPrice = product.ImportPrice,
+                sellingPrice = product.SellingPrice,
+                stock = product.StockQuantity,
+                minStockLevel = product.MinStockLevel,
+                imageUrl = product.ImageUrl,
+                isWarning = product.StockQuantity <= product.MinStockLevel
+            });
+        }
     }
+
+
 }
