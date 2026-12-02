@@ -41,7 +41,25 @@ import androidx.core.content.ContextCompat
 import com.google.mlkit.vision.barcode.BarcodeScanning
 import com.google.mlkit.vision.common.InputImage
 import java.util.concurrent.Executors
+import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
+import android.content.Intent
+import android.net.Uri
+import android.provider.Settings
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.core.app.ActivityCompat
 
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+private fun Context.findActivity(): Activity? {
+    var currentContext = this
+    while (currentContext is ContextWrapper) {
+        if (currentContext is Activity) return currentContext
+        currentContext = currentContext.baseContext
+    }
+    return null
+}
 @OptIn(ExperimentalGetImage::class)
 @Composable
 fun BarcodeScannerDialog(
@@ -50,9 +68,9 @@ fun BarcodeScannerDialog(
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
-// Khai báo giữ tham chiếu cameraProvider ở đầu Composable quét mã
     val cameraProviderFuture = remember { ProcessCameraProvider.getInstance(context) }
     val cameraExecutor = remember { Executors.newSingleThreadExecutor() }
+    val activity = remember(context) { context.findActivity() }
 
     DisposableEffect(Unit) {
         onDispose {
@@ -71,11 +89,20 @@ fun BarcodeScannerDialog(
                     PackageManager.PERMISSION_GRANTED
         )
     }
+    var isPermanentlyDenied by remember { mutableStateOf(false) }
 
     val permissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
-    ) { granted ->
-        hasCameraPermission = granted
+    ) { isGranted ->
+        hasCameraPermission = isGranted
+        if (!isGranted) {
+            val canShowRationale = activity?.let {
+                ActivityCompat.shouldShowRequestPermissionRationale(it, Manifest.permission.CAMERA)
+            } ?: false
+            isPermanentlyDenied = !canShowRationale
+        } else {
+            isPermanentlyDenied = false
+        }
     }
 
     LaunchedEffect(Unit) {
@@ -85,6 +112,25 @@ fun BarcodeScannerDialog(
     }
 
     var hasScanned by remember { mutableStateOf(false) }
+
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                val granted = ContextCompat.checkSelfPermission(
+                    context,
+                    Manifest.permission.CAMERA
+                ) == PackageManager.PERMISSION_GRANTED
+                hasCameraPermission = granted
+                if (granted) {
+                    isPermanentlyDenied = false
+                }
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
+        }
+    }
 
     Dialog(
         onDismissRequest = onDismiss,
@@ -105,8 +151,6 @@ fun BarcodeScannerDialog(
                     AndroidView(
                         factory = { ctx ->
                             val previewView = PreviewView(ctx)
-                            val cameraProviderFuture = ProcessCameraProvider.getInstance(ctx)
-                            val executor = Executors.newSingleThreadExecutor()
                             val barcodeScanner = BarcodeScanning.getClient()
 
                             cameraProviderFuture.addListener({
@@ -119,7 +163,7 @@ fun BarcodeScannerDialog(
                                     .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
                                     .build()
 
-                                imageAnalysis.setAnalyzer(executor) { imageProxy ->
+                                imageAnalysis.setAnalyzer(cameraExecutor) { imageProxy ->
                                     val mediaImage = imageProxy.image
                                     if (mediaImage != null && !hasScanned) {
                                         val image = InputImage.fromMediaImage(
@@ -175,7 +219,6 @@ fun BarcodeScannerDialog(
                             ),
                         contentAlignment = Alignment.Center
                     ) {
-                        // Vạch laser đỏ ngang khung
                         HorizontalDivider(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -185,23 +228,45 @@ fun BarcodeScannerDialog(
                         )
                     }
                 } else {
-                    // Màn hình xin quyền Camera
+                    // Màn hình xin quyền Camera & xử lý từ chối vĩnh viễn (Fix TC-03)
                     Column(
-                        modifier = Modifier.align(Alignment.Center),
+                        modifier = Modifier
+                            .align(Alignment.Center)
+                            .padding(horizontal = 24.dp),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
                         Text(
-                            text = "Cần cấp quyền Camera để quét mã vạch",
-                            color = Color.White
+                            text = if (isPermanentlyDenied) {
+                                "Quyền Camera đã bị từ chối vĩnh viễn.\nVui lòng mở Cài đặt ứng dụng và bật quyền Camera để quét mã vạch."
+                            } else {
+                                "Cần cấp quyền Camera để quét mã vạch"
+                            },
+                            color = Color.White,
+                            fontSize = 14.sp,
+                            textAlign = TextAlign.Center
                         )
-                        Spacer(modifier = Modifier.height(12.dp))
-                        Button(onClick = { permissionLauncher.launch(Manifest.permission.CAMERA) }) {
-                            Text("Cấp quyền Camera")
+                        Spacer(modifier = Modifier.height(14.dp))
+                        Button(
+                            onClick = {
+                                if (isPermanentlyDenied) {
+                                    val intent = Intent(
+                                        Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                        Uri.fromParts("package", context.packageName, null)
+                                    ).apply {
+                                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                    }
+                                    context.startActivity(intent)
+                                } else {
+                                    permissionLauncher.launch(Manifest.permission.CAMERA)
+                                }
+                            }
+                        ) {
+                            Text(if (isPermanentlyDenied) "Mở Cài đặt" else "Cấp quyền Camera")
                         }
                     }
                 }
 
-                // Nút "(x) Đóng" góc trên bên trái giống Figma
+                // Nút "(x) Đóng" góc trên bên trái
                 Row(
                     modifier = Modifier
                         .align(Alignment.TopStart)
@@ -256,9 +321,8 @@ fun BarcodeScannerDialog(
                     )
                 }
 
-                // Nút trắng "NHẬP MÃ THỦ CÔNG"
                 Button(
-                    onClick = onDismiss, // Đóng camera quay lại form để người dùng gõ tay
+                    onClick = onDismiss,
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(52.dp)

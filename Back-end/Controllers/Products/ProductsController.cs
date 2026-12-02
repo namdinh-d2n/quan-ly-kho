@@ -10,7 +10,7 @@ using Microsoft.EntityFrameworkCore;
 using SupermarketAPI.Dbcontext;
 using SupermarketAPI.DTOs.Product;
 using SupermarketAPI.Models;
-
+using System.Text.RegularExpressions;
 namespace SupermarketAPI.Controllers.Products
 {
     [ApiController]
@@ -97,19 +97,31 @@ namespace SupermarketAPI.Controllers.Products
                     400
                 ));
             }
+
             var normalizedSku = dto.Sku.Trim();
-            var normalizedBarcode = string.IsNullOrWhiteSpace(dto.Barcode) ? null : dto.Barcode.Trim();
-            // Kiểm tra trùng Mã SKU
-            var isSkuExists = await _context.Products.AnyAsync(p => p.Sku == dto.Sku);
+            var normalizedBarcode = string.IsNullOrWhiteSpace(dto.Barcode)
+                ? null
+                : dto.Barcode.Trim().ToUpperInvariant();
+
+            // Kiểm tra trùng Mã SKU (dùng normalizedSku đã trim)
+            var isSkuExists = await _context.Products.AnyAsync(p => p.Sku == normalizedSku);
             if (isSkuExists)
             {
                 return BadRequest(ApiResponse<object>.ErrorResult(
-                    $"Mã SKU '{dto.Sku}' đã tồn tại trong hệ thống!", null, 400
+                    $"Mã SKU '{normalizedSku}' đã tồn tại trong hệ thống!", null, 400
                 ));
             }
-            // Kiểm tra trùng Mã vạch (chỉ kiểm tra khi người dùng có nhập)
+
+            // Kiểm tra định dạng và trùng lặp Mã vạch (chỉ kiểm tra khi người dùng có nhập)
             if (normalizedBarcode != null)
             {
+                if (!Regex.IsMatch(normalizedBarcode, @"^[A-Z0-9\-_]+$"))
+                {
+                    return BadRequest(ApiResponse<object>.ErrorResult(
+                        "Mã vạch chỉ chấp nhận chữ cái không dấu, số, dấu gạch ngang (-) và gạch dưới (_)!", null, 400
+                    ));
+                }
+
                 var isBarcodeExists = await _context.Products.AnyAsync(p => p.Barcode == normalizedBarcode);
                 if (isBarcodeExists)
                 {
@@ -118,6 +130,7 @@ namespace SupermarketAPI.Controllers.Products
                     ));
                 }
             }
+
             // Kiểm tra tồn tại Danh mục
             var categoryExists = await _context.Categories.AnyAsync(c => c.CategoryId == dto.CategoryId);
             if (!categoryExists)
@@ -151,7 +164,7 @@ namespace SupermarketAPI.Controllers.Products
             var product = new Product
             {
                 CategoryId = dto.CategoryId,
-                ProductName = dto.ProductName,
+                ProductName = dto.ProductName.Trim(),
                 Sku = normalizedSku,
                 Barcode = normalizedBarcode,
                 Unit = dto.Unit,
@@ -159,6 +172,7 @@ namespace SupermarketAPI.Controllers.Products
                 SellingPrice = dto.SellingPrice,
                 StockQuantity = dto.StockQuantity,
                 MinStockLevel = dto.MinStockLevel,
+                IsLowStockWarning = dto.StockQuantity <= dto.MinStockLevel,
                 ImageUrl = imageUrl,
                 CreatedAt = DateTime.UtcNow,
                 UpdatedAt = DateTime.UtcNow,
@@ -196,7 +210,6 @@ namespace SupermarketAPI.Controllers.Products
                 201
             ));
         }
-
         /// <summary>
         /// ST-2.02.1: Kiểm tra trùng lặp mã vạch (Barcode) ngay khi quét
         /// </summary>
@@ -226,6 +239,81 @@ namespace SupermarketAPI.Controllers.Products
             return Ok(ApiResponse<object>.SuccessResult(
                 new { exists = false },
                 "Mã vạch hợp lệ!"
+            ));
+        }
+
+        /// <summary>
+        /// ST-2.03.1, ST-2.03.2 & ST-2.03.3: Cập nhật mức tồn kho tối thiểu (min_stock) và tự động cập nhật trạng thái cảnh báo
+        /// </summary>
+        [HttpPut("{id:int}/min-stock")]
+        [Authorize(Roles = "Admin,Manager")]
+        public async Task<IActionResult> UpdateMinStock(int id, [FromBody] UpdateMinStockRequest? dto)
+        {
+            if (dto == null || !ModelState.IsValid)
+            {
+                var validationErrors = ModelState
+                    .Where(x => x.Value?.Errors.Count > 0)
+                    .Select(x => new
+                    {
+                        field = x.Key,
+                        message = x.Value?.Errors.FirstOrDefault()?.ErrorMessage
+                    });
+
+                return BadRequest(ApiResponse<object>.ErrorResult(
+                    "Dữ liệu tồn kho tối thiểu không hợp lệ! Vui lòng nhập số nguyên >= 0.",
+                    validationErrors,
+                    400
+                ));
+            }
+
+            if (!dto.MinStock.HasValue || dto.MinStock.Value < 0)
+            {
+                return BadRequest(ApiResponse<object>.ErrorResult(
+                    "Mức tồn kho tối thiểu phải là số nguyên không âm (>= 0)!",
+                    null,
+                    400
+                ));
+            }
+
+            var product = await _context.Products
+                .Include(p => p.Category)
+                .FirstOrDefaultAsync(p => p.ProductId == id);
+
+            if (product == null)
+            {
+                return NotFound(ApiResponse<object>.ErrorResult(
+                    $"Không tìm thấy sản phẩm với ID = {id}!",
+                    null,
+                    404
+                ));
+            }
+
+            product.MinStockLevel = dto.MinStock.Value;
+            product.IsLowStockWarning = product.StockQuantity <= product.MinStockLevel;
+            product.UpdatedAt = DateTime.UtcNow;
+
+            await _context.SaveChangesAsync();
+
+            var resultDto = new ProductResponse
+            {
+                Id = product.ProductId,
+                Name = product.ProductName,
+                Sku = product.Sku,
+                Barcode = product.Barcode,
+                Unit = product.Unit ?? string.Empty,
+                CategoryId = product.CategoryId,
+                CategoryName = product.Category?.CategoryName ?? "Khác",
+                Price = product.SellingPrice,
+                Stock = product.StockQuantity,
+                MinStock = product.MinStockLevel,
+                ImageUrl = product.ImageUrl,
+                Status = product.Status,
+                CreatedAt = product.CreatedAt
+            };
+
+            return Ok(ApiResponse<ProductResponse>.SuccessResult(
+                resultDto,
+                "Cập nhật mức tồn kho tối thiểu thành công!"
             ));
         }
 

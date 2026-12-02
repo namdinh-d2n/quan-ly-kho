@@ -18,10 +18,13 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 
 import appmobile.example.quan_ly_kho.data.local.SessionManager
 import appmobile.example.quan_ly_kho.data.model.UserRole
+import appmobile.example.quan_ly_kho.data.model.product.ProductResponse
 import appmobile.example.quan_ly_kho.data.remote.RetrofitClient
 import appmobile.example.quan_ly_kho.ui.features.auth.LoginScreen
 import appmobile.example.quan_ly_kho.ui.features.auth.LoginViewModel
 import appmobile.example.quan_ly_kho.ui.features.product.AddProductScreen
+import appmobile.example.quan_ly_kho.ui.features.product.EditProductScreen
+import appmobile.example.quan_ly_kho.ui.features.receipt.CreateInboundReceiptScreen
 import appmobile.example.quan_ly_kho.ui.navigation.MainNavigation
 import appmobile.example.quan_ly_kho.ui.theme.Quan_ly_khoTheme
 
@@ -58,6 +61,7 @@ class MainActivity : ComponentActivity() {
                     // State quản lý màn hình & tab đang chọn
                     var currentScreen by rememberSaveable { mutableStateOf("main") }
                     var selectedTab by rememberSaveable { mutableStateOf("home") }
+                    var selectedProductForEdit by remember { mutableStateOf<ProductResponse?>(null) }
 
                     val loginViewModel: LoginViewModel = viewModel()
 
@@ -136,16 +140,34 @@ class MainActivity : ComponentActivity() {
                                             showUnauthorizedToast()
                                         }
                                     },
+                                    onProductClick = { product ->
+                                        if (UserRole.canAddProduct(userRole)) {
+                                            selectedProductForEdit = product
+                                            currentScreen = "edit_product"
+                                        } else {
+                                            showUnauthorizedToast()
+                                        }
+                                    },
+                                    onCreateInboundClick = {
+                                        // ST-3.01.5: Kiểm tra quyền tạo phiếu nhập kho (Admin, Manager)
+                                        if (UserRole.canImportWarehouse(userRole)) {
+                                            currentScreen = "create_inbound_receipt"
+                                        } else {
+                                            showUnauthorizedToast()
+                                        }
+                                    },
                                     onUnauthorizedAccess = {
                                         showUnauthorizedToast()
                                     },
                                     onLogout = {
                                         SessionManager.clear()
+                                        loginViewModel.resetState()
                                         userName = ""
                                         userRole = ""
                                         jwtToken = ""
                                         selectedTab = "home"
                                         currentScreen = "main"
+                                        selectedProductForEdit = null
 
                                         Toast.makeText(
                                             applicationContext,
@@ -154,6 +176,41 @@ class MainActivity : ComponentActivity() {
                                         ).show()
                                     }
                                 )
+                            }
+                            "create_inbound_receipt" -> {
+                                if (!UserRole.canImportWarehouse(userRole)) {
+                                    showUnauthorizedToast()
+                                    currentScreen = "main"
+                                } else {
+                                    CreateInboundReceiptScreen(
+                                        onBackClick = {
+                                            selectedTab = "transactions"
+                                            currentScreen = "main"
+                                        },
+                                        onSubmitSuccess = {
+                                            selectedTab = "transactions"
+                                            currentScreen = "main"
+                                        }
+                                    )
+                                }
+                            }
+                            "edit_product" -> {
+                                val targetProduct = selectedProductForEdit
+                                if (!UserRole.canAddProduct(userRole) || targetProduct == null) {
+                                    if (!UserRole.canAddProduct(userRole)) showUnauthorizedToast()
+                                    currentScreen = "main"
+                                } else {
+                                    EditProductScreen(
+                                        initialProduct = targetProduct,
+                                        onBackClick = {
+                                            selectedTab = "products"
+                                            currentScreen = "main"
+                                        },
+                                        onProductUpdated = { updated ->
+                                            selectedProductForEdit = updated
+                                        }
+                                    )
+                                }
                             }
                             "add_product" -> {
                                 if (!UserRole.canAddProduct(userRole)) {

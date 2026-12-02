@@ -30,8 +30,21 @@ class AddProductViewModel : ViewModel() {
     private val _categories = MutableStateFlow<List<CategoryResponse>>(emptyList())
     val categories: StateFlow<List<CategoryResponse>> = _categories
 
+    private val BARCODE_REGEX = Regex("^[a-zA-Z0-9\\-_]+$")
+
     init {
         fetchCategories()
+    }
+
+    fun validateBarcodeFormat(rawBarcode: String): String? {
+        val trimmed = rawBarcode.trim()
+        if (trimmed.isEmpty()) return null // Bỏ trống là hợp lệ vì trường này không bắt buộc
+
+        return if (!BARCODE_REGEX.matches(trimmed)) {
+            "Mã vạch chỉ gồm chữ không dấu, số, dấu '-' hoặc '_' (không khoảng trắng)"
+        } else {
+            null
+        }
     }
 
     fun fetchCategories() {
@@ -63,6 +76,7 @@ class AddProductViewModel : ViewModel() {
         viewModelScope.launch {
             val trimmedName = productName.trim()
             val trimmedSku = sku.trim()
+            val trimmedBarcode = barcode?.trim() ?: ""
 
             if (!Regex("^[\\p{L}\\p{N}\\s\\-_.,()/%&+]+$").matches(trimmedName)) {
                 _uiState.value = AddProductUiState.Error("Tên sản phẩm không được chứa ký tự đặc biệt/thẻ HTML")
@@ -73,33 +87,44 @@ class AddProductViewModel : ViewModel() {
                 return@launch
             }
 
+            // 1. Kiểm tra định dạng Barcode (Fix TC-15, TC-16, TC-17)
+            val barcodeError = validateBarcodeFormat(trimmedBarcode)
+            if (barcodeError != null) {
+                _uiState.value = AddProductUiState.Error(barcodeError)
+                return@launch
+            }
+
             _uiState.value = AddProductUiState.Loading
 
             try {
-                // 1. Chuyển Uri từ Android thành File tạm
+                // 2. Chuyển Uri từ Android thành File tạm
                 val file = uriToFile(context, imageUri)
                 if (file == null) {
                     _uiState.value = AddProductUiState.Error("Không thể đọc file ảnh đã chọn!")
                     return@launch
                 }
 
-                // 2. Đóng gói RequestBody & MultipartBody
+                // 3. Đóng gói RequestBody & MultipartBody (dùng giá trị đã trim & chuẩn hóa)
                 val requestFile = file.asRequestBody("image/*".toMediaTypeOrNull())
                 val imagePart = MultipartBody.Part.createFormData("ImageFile", file.name, requestFile)
 
-                val namePart = productName.toRequestBody("text/plain".toMediaTypeOrNull())
+                val namePart = trimmedName.toRequestBody("text/plain".toMediaTypeOrNull())
                 val categoryIdPart = categoryId.toString().toRequestBody("text/plain".toMediaTypeOrNull())
-                val skuPart = sku.toRequestBody("text/plain".toMediaTypeOrNull())
-                val sellingPricePart = sellingPrice.toRequestBody("text/plain".toMediaTypeOrNull())
-                val stockPart = stockQuantity.ifBlank { "0" }.toRequestBody("text/plain".toMediaTypeOrNull())
-                val minStockPart = minStockLevel.ifBlank { "10" }.toRequestBody("text/plain".toMediaTypeOrNull())
+                val skuPart = trimmedSku.toRequestBody("text/plain".toMediaTypeOrNull())
+                val sellingPricePart = sellingPrice.trim().toRequestBody("text/plain".toMediaTypeOrNull())
+                val stockPart = stockQuantity.trim().ifBlank { "0" }.toRequestBody("text/plain".toMediaTypeOrNull())
+                val minStockPart = minStockLevel.trim().ifBlank { "10" }.toRequestBody("text/plain".toMediaTypeOrNull())
 
-                val barcodePart = barcode?.takeIf { it.isNotBlank() }?.toRequestBody("text/plain".toMediaTypeOrNull())
+                // Chuẩn hóa Barcode: in hoa và chuyển rỗng thành null
+                val normalizedBarcode = trimmedBarcode.uppercase().takeIf { it.isNotEmpty() }
+                val barcodePart = normalizedBarcode?.toRequestBody("text/plain".toMediaTypeOrNull())
+
                 val unitPart = (unit?.trim()?.ifBlank { "Cái" } ?: "Cái")
                     .toRequestBody("text/plain".toMediaTypeOrNull())
-                val importPricePart = importPrice?.takeIf { it.isNotBlank() }?.toRequestBody("text/plain".toMediaTypeOrNull())
+                val importPricePart = importPrice?.trim()?.takeIf { it.isNotBlank() }
+                    ?.toRequestBody("text/plain".toMediaTypeOrNull())
 
-                // 3. Gọi API qua Retrofit
+                // 4. Gọi API qua Retrofit
                 val response = RetrofitClient.apiService.createProduct(
                     productName = namePart,
                     categoryId = categoryIdPart,
@@ -131,7 +156,6 @@ class AddProductViewModel : ViewModel() {
         _uiState.value = AddProductUiState.Idle
     }
 
-    // Hàm chuyển Uri thành File vật lý tạm thời
     private fun uriToFile(context: Context, uri: Uri): File? {
         return try {
             val contentResolver = context.contentResolver
@@ -152,12 +176,12 @@ class AddProductViewModel : ViewModel() {
         barcode: String,
         onResult: (exists: Boolean, message: String?) -> Unit
     ) {
-        val cleanCode = barcode.trim()
-        if (cleanCode.isEmpty()) return
+        val cleanCode = barcode.trim().uppercase()
+        // Không gọi API kiểm tra trùng nếu rỗng hoặc sai định dạng
+        if (cleanCode.isEmpty() || validateBarcodeFormat(cleanCode) != null) return
 
         viewModelScope.launch {
             try {
-                // Thay RetrofitClient.apiService bằng tên biến apiService bạn đang dùng trong ViewModel
                 val response = RetrofitClient.apiService.checkBarcode(cleanCode)
                 if (response.isSuccessful) {
                     val body = response.body()

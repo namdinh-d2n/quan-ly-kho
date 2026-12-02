@@ -246,7 +246,7 @@ fun ProductListScreen(
                     items(products, key = { it.id }) { product ->
                         ProductCardItem(
                             product = product,
-                            onClick = { onProductClick(product.id) } // <--- Truyền vào đây
+                            onClick = { onProductClick(product.id) }
                         )
                     }
                 }
@@ -277,11 +277,14 @@ fun ProductListScreen(
 }
 
 @Composable
-fun ProductCardItem(product: ProductResponse,onClick: () -> Unit) {
+fun ProductCardItem(
+    product: ProductResponse,
+    onClick: () -> Unit = {}
+) {
     Card(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable { onClick()},
+            .clickable { onClick() },
         shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(containerColor = Color.White),
         elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)

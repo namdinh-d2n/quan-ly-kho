@@ -37,3 +37,8 @@ data class CheckBarcodeData(
     @SerializedName("exists") val exists: Boolean = false,
     @SerializedName("productName") val productName: String? = null
 )
+
+// 4. Request cập nhật mức tồn kho tối thiểu (ST-2.03.1)
+data class UpdateMinStockRequest(
+    @SerializedName("minStock") val minStock: Int
+)
