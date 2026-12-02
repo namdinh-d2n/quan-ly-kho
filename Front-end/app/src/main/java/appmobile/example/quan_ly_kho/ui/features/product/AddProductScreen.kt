@@ -564,10 +564,21 @@ fun AddProductScreen(
                         value = barcode,
                         onValueChange = {
                             barcode = it
-                            barcodeError = null // Xóa dòng này nếu bạn không validate lỗi cho barcode
+                            // Kiểm tra định dạng ngay khi nhập (TC-15, TC-16, TC-17)
+                            val formatErr = viewModel.validateBarcodeFormat(it)
+                            barcodeError = formatErr
+
+                            // Chỉ kiểm tra trùng DB nếu không trống và đúng định dạng
+                            if (formatErr == null && it.trim().isNotEmpty()) {
+                                viewModel.checkBarcodeDuplicate(it) { exists, msg ->
+                                    if (exists) {
+                                        barcodeError = msg ?: "Mã vạch này đã tồn tại"
+                                    }
+                                }
+                            }
                         },
                         placeholder = "Nhập mã hoặc quét tự động...",
-                        errorMessage = barcodeError, // Đổi thành null nếu không validate
+                        errorMessage = barcodeError,
                         trailingIcon = {
                             Box(
                                 modifier = Modifier
