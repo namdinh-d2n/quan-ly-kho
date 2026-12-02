@@ -9,9 +9,13 @@ import appmobile.example.quan_ly_kho.data.model.product.CheckBarcodeData
 import appmobile.example.quan_ly_kho.data.model.product.ProductDetailResponse
 import appmobile.example.quan_ly_kho.data.model.product.ProductListContainer
 import appmobile.example.quan_ly_kho.data.model.product.ProductResponse
+import appmobile.example.quan_ly_kho.data.model.product.UpdateMinStockRequest
+import appmobile.example.quan_ly_kho.data.model.receipt.CreateInventoryReceiptRequest
+import appmobile.example.quan_ly_kho.data.model.receipt.InventoryReceiptResponse
 import appmobile.example.quan_ly_kho.data.model.statistics.ChartStatisticsResponse
 import appmobile.example.quan_ly_kho.data.model.statistics.TopExportedResponse
 import appmobile.example.quan_ly_kho.data.model.statistics.OldestStockResponse
+import appmobile.example.quan_ly_kho.data.model.supplier.SupplierResponse
 import okhttp3.MultipartBody
 import okhttp3.RequestBody
 
@@ -22,8 +26,10 @@ import retrofit2.http.GET
 import retrofit2.http.Query
 import retrofit2.http.Header
 import retrofit2.http.Multipart
+import retrofit2.http.PUT
 import retrofit2.http.Part
 import retrofit2.http.Path
+
 interface ApiService {
 
     // 1. API ĐĂNG NHẬP
@@ -96,6 +102,25 @@ interface ApiService {
         @Query("barcode") barcode: String
     ): Response<ApiResponse<CheckBarcodeData>>
 
+    // ST-3.01.3: Lấy danh sách nhà cung cấp
+    @GET("api/v1/suppliers")
+    suspend fun getSuppliers(
+        @Query("search") search: String? = null
+    ): Response<ApiResponse<List<SupplierResponse>>>
+
+    // ST-3.01.4: Tạo phiếu nhập/xuất kho (PENDING)
+    @POST("api/v1/inventory-receipts")
+    suspend fun createInventoryReceipt(
+        @Body request: CreateInventoryReceiptRequest
+    ): Response<ApiResponse<InventoryReceiptResponse>>
+
+    // ST-2.03.1: Cập nhật mức tồn kho tối thiểu (min_stock)
+    @PUT("api/v1/products/{id}/min-stock")
+    suspend fun updateMinStock(
+        @Path("id") productId: Int,
+        @Body request: UpdateMinStockRequest
+    ): Response<ApiResponse<ProductResponse>>
+
     @GET("api/v1/products/by-barcode")
     suspend fun getProductByBarcode(
         @Query("code") code: String
@@ -103,11 +128,6 @@ interface ApiService {
 
     @GET("api/v1/products/{id}")
     suspend fun getProductById(@Path("id") id: Int): Response<ProductDetailResponse>
-
-
-
-
-
 
 }
 

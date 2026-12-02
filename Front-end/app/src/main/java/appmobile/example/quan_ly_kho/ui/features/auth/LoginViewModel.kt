@@ -23,6 +23,10 @@ class LoginViewModel(private val apiService: ApiService = RetrofitClient.apiServ
     private val _uiState = MutableStateFlow<LoginUiState>(LoginUiState.Idle)
     val uiState: StateFlow<LoginUiState> = _uiState
 
+    fun resetState() {
+        _uiState.value = LoginUiState.Idle
+    }
+
     fun login(phoneEmail: String, pass: String) {
         if (phoneEmail.isBlank() || pass.isBlank()) {
             _uiState.value = LoginUiState.Error("Vui lòng điền đầy đủ thông tin!")

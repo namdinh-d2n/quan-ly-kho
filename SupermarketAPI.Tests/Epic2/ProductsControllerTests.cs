@@ -286,5 +286,60 @@ namespace SupermarketAPI.Tests.Controllers
             Assert.False(apiResponse.Success);
             Assert.Contains("999", apiResponse.Message);
         }
+
+        [Fact]
+        public async Task UpdateMinStock_UpdatesMinStockAndSetsLowStockWarningInDatabase()
+        {
+            // Arrange
+            _context.Categories.Add(new Category { CategoryId = 1, CategoryName = "Đồ uống" });
+            _context.Products.Add(new Product
+            {
+                ProductId = 10,
+                CategoryId = 1,
+                ProductName = "Sữa tươi",
+                Sku = "SKU-ST-10",
+                StockQuantity = 15,
+                MinStockLevel = 5,
+                IsLowStockWarning = false,
+                Status = true
+            });
+            await _context.SaveChangesAsync();
+
+            // Act 1: Đặt min_stock = 20 (>= StockQuantity = 15) -> IsLowStockWarning = true
+            var result1 = await _controller.UpdateMinStock(10, new UpdateMinStockRequest { MinStock = 20 });
+            var okResult1 = Assert.IsType<OkObjectResult>(result1);
+            var response1 = Assert.IsType<ApiResponse<ProductResponse>>(okResult1.Value);
+            Assert.True(response1.Success);
+            Assert.Equal(20, response1.Data!.MinStock);
+            Assert.True(response1.Data.IsWarning);
+
+            var dbProduct1 = await _context.Products.FindAsync(10);
+            Assert.True(dbProduct1!.IsLowStockWarning);
+
+            // Act 2: Đặt min_stock = 10 (< StockQuantity = 15) -> IsLowStockWarning = false
+            var result2 = await _controller.UpdateMinStock(10, new UpdateMinStockRequest { MinStock = 10 });
+            var okResult2 = Assert.IsType<OkObjectResult>(result2);
+            var response2 = Assert.IsType<ApiResponse<ProductResponse>>(okResult2.Value);
+            Assert.False(response2.Data!.IsWarning);
+
+            var dbProduct2 = await _context.Products.FindAsync(10);
+            Assert.False(dbProduct2!.IsLowStockWarning);
+        }
+
+        [Fact]
+        public async Task UpdateMinStock_NegativeValue_Returns400BadRequest()
+        {
+            var result = await _controller.UpdateMinStock(1, new UpdateMinStockRequest { MinStock = -5 });
+            var badRequest = Assert.IsType<BadRequestObjectResult>(result);
+            var response = Assert.IsType<ApiResponse<object>>(badRequest.Value);
+            Assert.False(response.Success);
+        }
+
+        [Fact]
+        public async Task UpdateMinStock_ProductNotFound_Returns404NotFound()
+        {
+            var result = await _controller.UpdateMinStock(999, new UpdateMinStockRequest { MinStock = 5 });
+            Assert.IsType<NotFoundObjectResult>(result);
+        }
     }
 }
