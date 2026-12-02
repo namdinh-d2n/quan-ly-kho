@@ -6,6 +6,7 @@ import appmobile.example.quan_ly_kho.data.model.UserInfoResponse
 import appmobile.example.quan_ly_kho.data.model.category.CategoryResponse
 import appmobile.example.quan_ly_kho.data.model.product.ApiResponse
 import appmobile.example.quan_ly_kho.data.model.product.CheckBarcodeData
+import appmobile.example.quan_ly_kho.data.model.product.ProductDetailResponse
 import appmobile.example.quan_ly_kho.data.model.product.ProductListContainer
 import appmobile.example.quan_ly_kho.data.model.product.ProductResponse
 import appmobile.example.quan_ly_kho.data.model.statistics.ChartStatisticsResponse
@@ -22,7 +23,7 @@ import retrofit2.http.Query
 import retrofit2.http.Header
 import retrofit2.http.Multipart
 import retrofit2.http.Part
-
+import retrofit2.http.Path
 interface ApiService {
 
     // 1. API ĐĂNG NHẬP
@@ -94,6 +95,18 @@ interface ApiService {
     suspend fun checkBarcode(
         @Query("barcode") barcode: String
     ): Response<ApiResponse<CheckBarcodeData>>
+
+    @GET("api/v1/products/by-barcode")
+    suspend fun getProductByBarcode(
+        @Query("code") code: String
+    ): Response<ProductResponse>
+
+    @GET("api/v1/products/{id}")
+    suspend fun getProductById(@Path("id") id: Int): Response<ProductDetailResponse>
+
+
+
+
 
 
 }

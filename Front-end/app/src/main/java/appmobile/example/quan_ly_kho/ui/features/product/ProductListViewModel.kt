@@ -42,4 +42,31 @@ class ProductListViewModel : ViewModel() {
             }
         }
     }
+    fun searchProductByBarcode(
+        code: String,
+        onFound: (Int) -> Unit,       // Trả về productId để điều hướng sang trang chi tiết
+        onNotFound: (String) -> Unit  // Hiển thị thông báo nếu không tìm thấy
+    ) {
+        val cleanCode = code.trim()
+        if (cleanCode.isEmpty()) {
+            onNotFound("Mã vạch không hợp lệ.")
+            return
+        }
+
+        viewModelScope.launch {
+            try {
+                val response = RetrofitClient.apiService.getProductByBarcode(cleanCode)
+                if (response.isSuccessful && response.body() != null) {
+                    val product = response.body()!!
+                    onFound(product.id) // Đổi .id theo tên trường khóa chính trong model của bạn
+                } else if (response.code() == 404) {
+                    onNotFound("Không tìm thấy sản phẩm có mã: $cleanCode")
+                } else {
+                    onNotFound("Lỗi hệ thống (${response.code()})")
+                }
+            } catch (e: Exception) {
+                onNotFound("Không thể kết nối máy chủ: ${e.message}")
+            }
+        }
+    }
 }
