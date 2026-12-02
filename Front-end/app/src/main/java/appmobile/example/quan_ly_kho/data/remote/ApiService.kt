@@ -6,6 +6,7 @@ import appmobile.example.quan_ly_kho.data.model.UserInfoResponse
 import appmobile.example.quan_ly_kho.data.model.category.CategoryResponse
 import appmobile.example.quan_ly_kho.data.model.product.ApiResponse
 import appmobile.example.quan_ly_kho.data.model.product.CheckBarcodeData
+import appmobile.example.quan_ly_kho.data.model.product.ProductDetailResponse
 import appmobile.example.quan_ly_kho.data.model.product.ProductListContainer
 import appmobile.example.quan_ly_kho.data.model.product.ProductResponse
 import appmobile.example.quan_ly_kho.data.model.product.UpdateMinStockRequest
@@ -119,6 +120,14 @@ interface ApiService {
         @Path("id") productId: Int,
         @Body request: UpdateMinStockRequest
     ): Response<ApiResponse<ProductResponse>>
+
+    @GET("api/v1/products/by-barcode")
+    suspend fun getProductByBarcode(
+        @Query("code") code: String
+    ): Response<ProductResponse>
+
+    @GET("api/v1/products/{id}")
+    suspend fun getProductById(@Path("id") id: Int): Response<ProductDetailResponse>
 
 }
 

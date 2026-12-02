@@ -19,6 +19,7 @@ import androidx.compose.ui.unit.sp
 
 import appmobile.example.quan_ly_kho.data.model.UserRole
 import appmobile.example.quan_ly_kho.ui.features.dashboard.DashboardScreen
+import appmobile.example.quan_ly_kho.ui.features.product.ProductDetailScreen
 import appmobile.example.quan_ly_kho.ui.features.product.ProductListScreen
 
 private data class BottomNavItem(
@@ -47,76 +48,86 @@ fun MainNavigation(
     onCreateInboundClick: () -> Unit = {},
     onUnauthorizedAccess: () -> Unit = {},
     onLogout: () -> Unit = {}
+
 ) {
-    Scaffold(
-        bottomBar = {
-            NavigationBar {
-                navigationItems.forEach { item ->
-                    NavigationBarItem(
-                        selected = selectedTab == item.key,
-                        onClick = {
-                            onTabSelected(item.key)
-                        },
-                        icon = {
-                            Text(
-                                text = item.icon,
-                                style = MaterialTheme.typography.titleLarge
-                            )
-                        },
-                        label = {
-                            Text(item.title)
-                        },
-                        alwaysShowLabel = true
-                    )
+    var selectedProductId by remember { mutableStateOf<Int?>(null) }
+    if (selectedProductId != null) {
+        ProductDetailScreen(
+            productId = selectedProductId!!,
+            onBackClick = { selectedProductId = null }
+        )
+    } else {
+        Scaffold(
+            bottomBar = {
+                NavigationBar {
+                    navigationItems.forEach { item ->
+                        NavigationBarItem(
+                            selected = selectedTab == item.key,
+                            onClick = {
+                                onTabSelected(item.key)
+                            },
+                            icon = {
+                                Text(
+                                    text = item.icon,
+                                    style = MaterialTheme.typography.titleLarge
+                                )
+                            },
+                            label = {
+                                Text(item.title)
+                            },
+                            alwaysShowLabel = true
+                        )
+                    }
                 }
             }
-        }
-    ) { innerPadding ->
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding)
-        ) {
-            when (selectedTab) {
-                "home" -> {
-                    DashboardScreen(
-                        userName = userName,
-                        userRole = userRole,
-                        jwtToken = jwtToken,
-                        onUnauthorizedAccess = onUnauthorizedAccess,
-                        onNavigateTab = onTabSelected
-                    )
-                }
+        ) { innerPadding ->
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(innerPadding)
+            ) {
+                when (selectedTab) {
+                    "home" -> {
+                        DashboardScreen(
+                            userName = userName,
+                            userRole = userRole,
+                            jwtToken = jwtToken,
+                            onUnauthorizedAccess = onUnauthorizedAccess,
+                            onNavigateTab = onTabSelected
+                        )
+                    }
 
-                "products" -> {
-                    ProductListScreen(
-                        userRole = userRole,
-                        onAddProductClick = onAddProductClick,
-                        onProductClick = onProductClick
-                    )
-                }
+                    "products" -> {
+                        ProductListScreen(
+                            userRole = userRole,
+                            onAddProductClick = onAddProductClick,
+                            onProductClick = { productId ->
+                                selectedProductId = productId
+                            }
+                        )
+                    }
 
-                "transactions" -> {
-                    // ST-1.02.4 & ST-1.02.5: Màn hình Giao dịch với các nút "Duyệt phiếu", "Xem báo cáo"
-                    TransactionsScreen(
-                        userRole = userRole,
-                        onCreateInboundClick = onCreateInboundClick,
-                        onUnauthorizedAccess = onUnauthorizedAccess
-                    )
-                }
+                    "transactions" -> {
+                        // ST-1.02.4 & ST-1.02.5: Màn hình Giao dịch với các nút "Duyệt phiếu", "Xem báo cáo"
+                        TransactionsScreen(
+                            userRole = userRole,
+                            onCreateInboundClick = onCreateInboundClick,
+                            onUnauthorizedAccess = onUnauthorizedAccess
+                        )
+                    }
 
-                "settings" -> {
-                    SettingsScreen(
-                        userName = userName,
-                        userRole = userRole,
-                        onLogout = onLogout
-                    )
+                    "settings" -> {
+                        SettingsScreen(
+                            userName = userName,
+                            userRole = userRole,
+                            onLogout = onLogout
+                        )
+                    }
                 }
             }
         }
     }
 }
-
 private data class ReceiptSampleItem(
     val id: String,
     val type: String,

@@ -77,4 +77,5 @@ dependencies {
 // Google ML Kit đọc mã vạch (chạy offline, rất nhanh)
     implementation("com.google.mlkit:barcode-scanning:17.3.0")
     implementation("androidx.compose.material:material-icons-extended")
+    implementation("io.coil-kt:coil-compose:2.7.0")
 }

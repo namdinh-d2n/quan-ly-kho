@@ -1,5 +1,5 @@
 package appmobile.example.quan_ly_kho.ui.features.product
-
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -16,6 +16,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -27,13 +28,15 @@ import appmobile.example.quan_ly_kho.R
 import appmobile.example.quan_ly_kho.data.model.UserRole
 import appmobile.example.quan_ly_kho.data.model.product.ProductResponse
 import coil.compose.AsyncImage
-
+import android.widget.Toast
+import coil.compose.AsyncImage
+import androidx.compose.ui.draw.clip
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ProductListScreen(
     userRole: String = "",
     onAddProductClick: () -> Unit = {},
-    onProductClick: (ProductResponse) -> Unit = {},
+    onProductClick: (Int) -> Unit = {},
     viewModel: ProductListViewModel = viewModel()
 ) {
     var searchText by remember { mutableStateOf("") }
@@ -43,7 +46,8 @@ fun ProductListScreen(
     val bgLightGray = Color(0xFFF8F9FA)
     val textDark = Color(0xFF1E293B)
     val textGray = Color(0xFF64748B)
-
+    var showBarcodeScanner by remember { mutableStateOf(false) }
+    val context = LocalContext.current
     val canAddProduct = remember(userRole) {
         UserRole.canAddProduct(userRole)
     }
@@ -155,12 +159,13 @@ fun ProductListScreen(
                 modifier = Modifier
                     .size(48.dp)
                     .background(Color(0xFFF1F5F9), shape = RoundedCornerShape(12.dp))
-                    .clickable { },
+                    .testTag("btn_scan_search")
+                    .clickable { showBarcodeScanner = true },
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
                     painter = painterResource(id = R.drawable.barcode),
-                    contentDescription = "Scan Barcode",
+                    contentDescription = "Quét mã tìm kiếm",
                     tint = textDark,
                     modifier = Modifier.size(22.dp)
                 )
@@ -241,12 +246,33 @@ fun ProductListScreen(
                     items(products, key = { it.id }) { product ->
                         ProductCardItem(
                             product = product,
-                            onClick = { onProductClick(product) }
+                            onClick = { onProductClick(product.id) }
                         )
                     }
                 }
             }
         }
+    }
+
+    if (showBarcodeScanner) {
+        BarcodeScannerDialog(
+            onBarcodeScanned = { scannedCode ->
+                showBarcodeScanner = false
+                viewModel.searchProductByBarcode(
+                    code = scannedCode,
+                    onFound = { productId ->
+                        // <--- 3. Tìm thấy -> nhảy thẳng sang ProductDetailScreen
+                        onProductClick(productId)
+                    },
+                    onNotFound = { errorMsg ->
+                        Toast.makeText(context, errorMsg, Toast.LENGTH_SHORT).show()
+                    }
+                )
+            },
+            onDismiss = {
+                showBarcodeScanner = false
+            }
+        )
     }
 }
 
@@ -270,6 +296,7 @@ fun ProductCardItem(
             verticalAlignment = Alignment.CenterVertically
         ) {
             // HÌNH ẢNH SẢN PHẨM (TẢI QUA COIL HOẶC HIỂN THỊ DỰ PHÒNG)
+            // HÌNH ẢNH SẢN PHẨM (TẢI QUA COIL HOẶC HIỂN THỊ DỰ PHÒNG)
             Box(
                 modifier = Modifier
                     .size(72.dp)
@@ -278,18 +305,34 @@ fun ProductCardItem(
                 contentAlignment = Alignment.Center
             ) {
                 if (!product.imageUrl.isNullOrBlank()) {
-                    // Chuyển relative path từ server (ví dụ: uploads/products/abc.jpg) thành full URL cho emulator
-                    val fullImageUrl = if (product.imageUrl.startsWith("http")) {
-                        product.imageUrl
-                    } else {
-                        "http://10.0.2.2:5028/${product.imageUrl.trimStart('/')}"
+                    // Mặc định dùng 10.0.2.2, nếu lỗi sẽ bật true để thử lại bằng 127.0.0.1
+                    var useFallback by remember(product.imageUrl) { mutableStateOf(false) }
+
+                    val cleanPath = product.imageUrl
+                        .replace("\\", "/")
+                        .trimStart('/')
+                        .removePrefix("wwwroot/")
+
+                    val host = if (useFallback) "127.0.0.1" else "10.0.2.2"
+                    val fullImageUrl = when {
+                        cleanPath.startsWith("http") -> cleanPath.replace("localhost", host)
+                        else -> "http://$host:5028/$cleanPath"
                     }
 
                     AsyncImage(
                         model = fullImageUrl,
                         contentDescription = product.name,
                         modifier = Modifier.fillMaxSize(),
-                        contentScale = ContentScale.Crop
+                        contentScale = ContentScale.Crop,
+                        placeholder = painterResource(id = R.drawable.resource_package),
+                        error = painterResource(id = R.drawable.resource_package),
+                        onError = { state ->
+                            if (!useFallback) {
+                                useFallback = true
+                            } else {
+                                android.util.Log.e("COIL_IMAGE", "Lỗi cả 2 host ($fullImageUrl): ${state.result.throwable.message}")
+                            }
+                        }
                     )
                 } else {
                     Icon(
