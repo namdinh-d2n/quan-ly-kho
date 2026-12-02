@@ -136,7 +136,7 @@ app.UseCors("AllowAll");
 
 // Authentication phải chạy trước Authorization
 app.UseAuthentication();
-
+app.UseStaticFiles();
 app.UseAuthorization();
 
 // =====================================================
