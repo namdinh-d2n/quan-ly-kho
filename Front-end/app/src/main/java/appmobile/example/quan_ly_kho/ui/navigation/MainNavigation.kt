@@ -21,7 +21,7 @@ import appmobile.example.quan_ly_kho.data.model.UserRole
 import appmobile.example.quan_ly_kho.ui.features.dashboard.DashboardScreen
 import appmobile.example.quan_ly_kho.ui.features.product.ProductDetailScreen
 import appmobile.example.quan_ly_kho.ui.features.product.ProductListScreen
-
+import appmobile.example.quan_ly_kho.ui.features.receipt.CreateOutboundReceiptScreen
 private data class BottomNavItem(
     val key: String,
     val title: String,
@@ -49,14 +49,58 @@ fun MainNavigation(
     onUnauthorizedAccess: () -> Unit = {},
     onLogout: () -> Unit = {}
 
-) {
+) {var showCreateOutbound by remember { mutableStateOf(false) }
     var selectedProductId by remember { mutableStateOf<Int?>(null) }
+
+    var receipts by remember {
+        mutableStateOf(
+            listOf(
+                ReceiptSampleItem("NK-2026-001", "Phiếu nhập kho", "Nhập hàng tươi sống VinEco", 320, "Trần Văn B (Thủ kho)", "PENDING"),
+                ReceiptSampleItem("XK-2026-002", "Phiếu xuất kho", "Xuất hàng ra quầy kệ A1-A3", 85, "Lê Thị C (Nhân viên)", "PENDING"),
+                ReceiptSampleItem("XK-2026-003", "Phiếu xuất kho", "Xuất kiểm tra hạn sử dụng", 15, "Nguyễn Văn A (Admin)", "APPROVED")
+            )
+        )
+    }
+
     if (selectedProductId != null) {
         ProductDetailScreen(
             productId = selectedProductId!!,
             onBackClick = { selectedProductId = null }
         )
-    } else {
+    } else if (showCreateOutbound) {
+        CreateOutboundReceiptScreen(
+            creatorDisplayName = "$userName ($userRole)",
+            onBackClick = { showCreateOutbound = false },
+            onSwitchToInboundClick = {
+                showCreateOutbound = false
+                if (UserRole.canImportWarehouse(userRole)) {
+                    onCreateInboundClick()
+                } else {
+                    onUnauthorizedAccess()
+                }
+            },
+            onCreateSuccess = { info ->
+                val desc = if (info.note.isNotBlank()) {
+                    "Xuất ra ${info.destinationArea} - ${info.note}"
+                } else {
+                    "Xuất hàng ra ${info.destinationArea}"
+                }
+                val newReceipt = ReceiptSampleItem(
+                    id = info.receiptCode,
+                    type = "Phiếu xuất kho",
+                    description = desc,
+                    quantity = info.totalQuantity,
+                    createdBy = "$userName ($userRole)",
+                    status = "PENDING"
+                )
+                // Thêm phiếu mới lên đầu danh sách và quay về tab Giao dịch
+                receipts = listOf(newReceipt) + receipts
+                showCreateOutbound = false
+                onTabSelected("transactions")
+            }
+        )
+    }
+    else {
         Scaffold(
             bottomBar = {
                 NavigationBar {
@@ -111,7 +155,14 @@ fun MainNavigation(
                         // ST-1.02.4 & ST-1.02.5: Màn hình Giao dịch với các nút "Duyệt phiếu", "Xem báo cáo"
                         TransactionsScreen(
                             userRole = userRole,
+                            receipts = receipts,
+                            onApproveReceipt = { receiptId ->
+                                receipts = receipts.map {
+                                    if (it.id == receiptId) it.copy(status = "APPROVED") else it
+                                }
+                            },
                             onCreateInboundClick = onCreateInboundClick,
+                            onCreateOutboundClick = { showCreateOutbound = true },
                             onUnauthorizedAccess = onUnauthorizedAccess
                         )
                     }
@@ -142,32 +193,26 @@ private data class ReceiptSampleItem(
 // ST-1.02.4 & ST-1.02.5
 // =====================================================
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
+
 private fun TransactionsScreen(
     userRole: String,
+    receipts: List<ReceiptSampleItem>,
+    onApproveReceipt: (String) -> Unit,
     onCreateInboundClick: () -> Unit = {},
+    onCreateOutboundClick: () -> Unit = {},
     onUnauthorizedAccess: () -> Unit
 ) {
     val context = LocalContext.current
     val canApprove = UserRole.canApproveReceipt(userRole)
     val canViewReport = UserRole.canViewReports(userRole)
-    val canImport = UserRole.canImportWarehouse(userRole)
-
-    var receipts by remember {
-        mutableStateOf(
-            listOf(
-                ReceiptSampleItem("NK-2026-001", "Phiếu nhập kho", "Nhập hàng tươi sống VinEco", 320, "Trần Văn B (Thủ kho)", "PENDING"),
-                ReceiptSampleItem("XK-2026-002", "Phiếu xuất kho", "Xuất hàng ra quầy kệ A1-A3", 85, "Lê Thị C (Nhân viên)", "PENDING"),
-                ReceiptSampleItem("XK-2026-003", "Phiếu xuất kho", "Xuất kiểm tra hạn sử dụng", 15, "Nguyễn Văn A (Admin)", "APPROVED")
-            )
-        )
-    }
 
     Column(
         modifier = Modifier
             .fillMaxSize()
             .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+        verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         // HEADER
         Row(
@@ -189,7 +234,6 @@ private fun TransactionsScreen(
             }
 
             // ST-1.02.4 & ST-1.02.5: NÚT "XEM BÁO CÁO"
-            // Bị disable (khóa) nếu không phải Admin, khi click sẽ báo "Bạn không có quyền truy cập tính năng này"
             OutlinedButton(
                 onClick = {
                     if (canViewReport) {
@@ -213,38 +257,14 @@ private fun TransactionsScreen(
 
         HorizontalDivider()
 
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                text = "Danh sách phiếu cần xử lý",
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold
-            )
-
-            Button(
-                onClick = {
-                    if (canImport) {
-                        onCreateInboundClick()
-                    } else {
-                        onUnauthorizedAccess()
-                    }
-                },
-                shape = RoundedCornerShape(10.dp),
-                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
-            ) {
-                Text(
-                    text = if (canImport) "+ Tạo phiếu nhập" else "🔒 Tạo phiếu nhập",
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.SemiBold
-                )
-            }
-        }
+        Text(
+            text = "Danh sách phiếu cần xử lý",
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.Bold
+        )
 
         LazyColumn(
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier.weight(1f),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             items(receipts, key = { it.id }) { receipt ->
@@ -304,19 +324,13 @@ private fun TransactionsScreen(
                             )
                         }
 
-                        // ST-1.02.4 & ST-1.02.5: NÚT "DUYỆT PHIẾU"
-                        // Nếu đã duyệt thì ẩn nút. Nếu đang chờ duyệt:
-                        // - Admin: Nút bật (xanh lá cây), click để duyệt thành công
-                        // - Manager/Staff: Nút bị vô hiệu hóa (disable/xám), click sẽ báo "Bạn không có quyền truy cập tính năng này"
                         if (receipt.status == "PENDING") {
                             Spacer(modifier = Modifier.height(4.dp))
 
                             Button(
                                 onClick = {
                                     if (canApprove) {
-                                        receipts = receipts.map {
-                                            if (it.id == receipt.id) it.copy(status = "APPROVED") else it
-                                        }
+                                        onApproveReceipt(receipt.id)
                                         Toast.makeText(context, "Duyệt phiếu #${receipt.id} thành công!", Toast.LENGTH_SHORT).show()
                                     } else {
                                         onUnauthorizedAccess()
@@ -338,6 +352,25 @@ private fun TransactionsScreen(
                     }
                 }
             }
+        }
+
+        // NÚT "+ Tạo Phiếu Nhập / Xuất Mới" NẰM NGAY TRÊN TASKBAR
+        Button(
+            onClick = { onCreateOutboundClick() },
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(50.dp),
+            shape = RoundedCornerShape(12.dp),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = Color(0xFF1D61E7),
+                contentColor = Color.White
+            )
+        ) {
+            Text(
+                text = "+   Tạo Phiếu Nhập / Xuất Mới",
+                fontSize = 15.sp,
+                fontWeight = FontWeight.Bold
+            )
         }
     }
 }
