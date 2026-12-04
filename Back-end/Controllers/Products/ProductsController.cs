@@ -318,7 +318,7 @@ namespace SupermarketAPI.Controllers.Products
         }
 
         [HttpGet("by-barcode")]
-        public async Task<IActionResult> GetByBarcode([FromQuery] string? code)
+        public async Task<IActionResult> GetProductByBarcode([FromQuery] string code)
         {
             if (string.IsNullOrWhiteSpace(code))
             {
@@ -327,54 +327,65 @@ namespace SupermarketAPI.Controllers.Products
 
             var normalizedCode = code.Trim();
 
-            // Tìm khớp theo cả Barcode lẫn SKU để đảm bảo không sót dữ liệu cũ
             var product = await _context.Products
                 .AsNoTracking()
-                .FirstOrDefaultAsync(p => p.Barcode == normalizedCode || p.Sku == normalizedCode);
+                .Where(p => (p.Barcode != null && p.Barcode == normalizedCode) || p.Sku == normalizedCode)
+                .Select(p => new
+                {
+                    id = p.ProductId,
+                    name = p.ProductName ?? "",
+                    sku = p.Sku ?? "",
+                    barcode = p.Barcode,
+                    categoryName = p.Category != null ? p.Category.CategoryName : "Chưa phân loại",
+                    unit = p.Unit ?? "Cái",
+                    importPrice = (decimal?)p.ImportPrice ?? 0m,
+                    sellingPrice = (decimal?)p.SellingPrice ?? 0m,
+                    stock = (int?)p.StockQuantity ?? 0,
+                    minStockLevel = (int?)p.MinStockLevel ?? 0,
+                    imageUrl = p.ImageUrl,
+                    isWarning = ((int?)p.StockQuantity ?? 0) <= ((int?)p.MinStockLevel ?? 0)
+                })
+                .FirstOrDefaultAsync();
 
             if (product == null)
             {
                 return NotFound(new { message = $"Không tìm thấy sản phẩm với mã: {normalizedCode}" });
             }
 
-            return Ok(new
-            {
-                id = product.ProductId,
-                name = product.ProductName,
-                sku = product.Sku,
-                barcode = product.Barcode
-            });
+            return Ok(product);
         }
 
 
+        
         [HttpGet("{id}")]
         public async Task<IActionResult> GetProductById(int id)
         {
             var product = await _context.Products
-                .Include(p => p.Category) // Nếu có navigation property Category
                 .AsNoTracking()
-                .FirstOrDefaultAsync(p => p.ProductId == id);
+                .Where(p => p.ProductId == id)
+                .Select(p => new
+                {
+                    id = p.ProductId,
+                    name = p.ProductName ?? "",
+                    sku = p.Sku ?? "",
+                    barcode = p.Barcode,
+                    categoryName = p.Category != null ? p.Category.CategoryName : "Chưa phân loại",
+                    unit = p.Unit ?? "Cái",
+                    importPrice = (decimal?)p.ImportPrice ?? 0m,
+                    sellingPrice = (decimal?)p.SellingPrice ?? 0m,
+                    stock = (int?)p.StockQuantity ?? 0,
+                    minStockLevel = (int?)p.MinStockLevel ?? 0,
+                    imageUrl = p.ImageUrl,
+                    isWarning = ((int?)p.StockQuantity ?? 0) <= ((int?)p.MinStockLevel ?? 0)
+                })
+                .FirstOrDefaultAsync();
 
             if (product == null)
             {
                 return NotFound(new { message = "Không tìm thấy sản phẩm." });
             }
 
-            return Ok(new
-            {
-                id = product.ProductId,
-                name = product.ProductName,
-                sku = product.Sku,
-                barcode = product.Barcode,
-                categoryName = product.Category?.CategoryName ?? "Chưa phân loại",
-                unit = product.Unit ?? "Cái",
-                importPrice = product.ImportPrice,
-                sellingPrice = product.SellingPrice,
-                stock = product.StockQuantity,
-                minStockLevel = product.MinStockLevel,
-                imageUrl = product.ImageUrl,
-                isWarning = product.StockQuantity <= product.MinStockLevel
-            });
+            return Ok(product);
         }
     }
 
