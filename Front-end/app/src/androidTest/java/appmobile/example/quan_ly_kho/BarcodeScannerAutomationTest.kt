@@ -242,7 +242,7 @@ class BarcodeScannerAutomationTest {
     // =========================================================================
 
     @Test
-    fun tc04_11_scanBarcodeFromVirtualScene_andSaveToDb() {
+    fun tc04_11_12_scanBarcodeFromVirtualScene_andSaveToDb() {
         navigateToAddProductScreen()
 
         // Tạo mã SKU và Tên SP duy nhất để không bị trùng khi chạy lại nhiều lần
@@ -290,15 +290,45 @@ class BarcodeScannerAutomationTest {
         }
         pauseForObservation(1500L)
 
-        // Nếu sản phẩm mới nằm ngay trên màn hình thì xác nhận hiển thị
-        val isProductVisible = composeTestRule
-            .onAllNodesWithText(productName, substring = true, useUnmergedTree = true)
-            .fetchSemanticsNodes().isNotEmpty()
-
-        if (isProductVisible) {
-            composeTestRule.onNodeWithText(productName, substring = true, useUnmergedTree = true)
-                .assertIsDisplayed()
+        // 7. Nghiệm thu vị trí đầu tiên trên danh sách TC-12
+        composeTestRule.waitUntil(timeoutMillis = 10000) {
+            composeTestRule
+                .onAllNodesWithText(productName, substring = true, useUnmergedTree = true)
+                .fetchSemanticsNodes().isNotEmpty()
         }
+
+        // Kiểm tra node chứa tên sản phẩm vừa tạo nằm ở đầu danh sách và đang hiển thị
+        val firstMatchedProduct = composeTestRule
+            .onAllNodesWithText(productName, substring = true, useUnmergedTree = true)
+            .onFirst()
+        firstMatchedProduct.assertIsDisplayed()
+
+        // 8. Nhấn vào Card sản phẩm (node cha có hasClickAction) để mở ProductDetailScreen
+        composeTestRule
+            .onAllNodes(hasText(productName, substring = true) and hasClickAction())
+            .onFirst()
+            .performClick()
+        pauseForObservation(1500L)
+
+        // 9. Chờ màn hình Chi tiết sản phẩm load xong (TopAppBar hiện tiêu đề "Chi tiết sản phẩm")
+        composeTestRule.waitUntil(timeoutMillis = 15000) {
+            composeTestRule
+                .onAllNodesWithText("Chi tiết sản phẩm", substring = true)
+                .fetchSemanticsNodes().isNotEmpty()
+        }
+
+        // Chờ API tải xong dữ liệu chi tiết (khối THÔNG TIN CHI TIẾT xuất hiện)
+        composeTestRule.waitUntil(timeoutMillis = 15000) {
+            composeTestRule
+                .onAllNodesWithText("THÔNG TIN CHI TIẾT", substring = true)
+                .fetchSemanticsNodes().isNotEmpty()
+        }
+
+        // 10. Cuộn xuống dòng chứa mã Barcode đã quét và xác nhận hiển thị
+        composeTestRule
+            .onNodeWithText(scannedBarcode, substring = true)
+            .performScrollTo()
+            .assertIsDisplayed()
         pauseForObservation(2000L)
     }
 }
