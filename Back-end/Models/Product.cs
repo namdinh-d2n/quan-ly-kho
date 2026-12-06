@@ -1,6 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
-
+using System.ComponentModel.DataAnnotations.Schema;
 namespace SupermarketAPI.Models;
 
 public partial class Product
@@ -25,7 +25,12 @@ public partial class Product
 
     public int MinStockLevel { get; set; }
 
-    public bool IsLowStockWarning { get; set; }
+    [NotMapped]
+    public bool IsLowStockWarning
+    {
+        get => StockQuantity <= MinStockLevel;
+        set { }
+    }
 
     public string? ImageUrl { get; set; }
 

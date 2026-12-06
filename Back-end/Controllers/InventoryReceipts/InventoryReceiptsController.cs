@@ -33,6 +33,34 @@ namespace SupermarketAPI.Controllers.InventoryReceipts
         /// <summary>
         /// ST-3.01.4: Tạo phiếu nhập/xuất kho ở trạng thái PENDING (Chờ duyệt), chưa tác động tồn kho thực tế.
         /// </summary>
+        /// 
+
+        //[HttpGet]
+        //public async Task<IActionResult> GetReceipts()
+        //{
+        //    var receipts = await _context.InventoryReceipts
+        //        .AsNoTracking()
+        //        .OrderByDescending(r => r.CreatedAt)
+        //        .Select(r => new
+        //        {
+        //            id = r.Id,
+        //            receiptCode = r.ReceiptCode,
+        //            receiptType = r.ReceiptType,
+        //            status = r.Status,
+        //            supplierId = r.SupplierId,
+        //            destinationLocation = r.DestinationLocation,
+        //            createdBy = r.CreatedBy,
+        //            note = r.Note,
+        //            totalItems = r.TotalItems,
+        //            totalQuantity = r.TotalQuantity,
+        //            createdAt = r.CreatedAt,
+        //            updatedAt = r.UpdatedAt
+        //        })
+        //        .ToListAsync();
+
+        //    return Ok(ApiResponse<object>.SuccessResult(receipts, "Lấy danh sách phiếu kho thành công!"));
+        //}
+
         [HttpPost]
         public async Task<IActionResult> CreateReceipt([FromBody] CreateInventoryReceiptRequest dto)
         {
@@ -221,6 +249,126 @@ namespace SupermarketAPI.Controllers.InventoryReceipts
             return StatusCode(201, ApiResponse<InventoryReceiptResponse>.SuccessResult(
                 responseDto,
                 "Tạo phiếu kho ở trạng thái PENDING thành công!",
+                201
+            ));
+        }
+
+        [HttpPost("export")]
+        public async Task<IActionResult> CreateExportReceipt([FromBody] CreateExportReceiptRequest request)
+        {
+            if (!ModelState.IsValid)
+            {
+                return BadRequest(ApiResponse<object>.ErrorResult(
+                    "Dữ liệu phiếu xuất không hợp lệ!", ModelState, 400
+                ));
+            }
+
+            // Gộp số lượng nếu cùng một sản phẩm xuất hiện nhiều dòng
+            var groupedItems = request.Items
+                .GroupBy(i => i.ProductId)
+                .Select(g => new ExportReceiptItemDto
+                {
+                    ProductId = g.Key,
+                    Quantity = g.Sum(x => x.Quantity)
+                })
+                .ToList();
+
+            // 1. Kiểm tra tồn kho khả dụng (Số lượng xuất <= Số tồn thực tế)
+            var productIds = groupedItems.Select(i => i.ProductId).ToList();
+            var productsInDb = await _context.Products
+                .Where(p => productIds.Contains(p.ProductId))
+                .ToDictionaryAsync(p => p.ProductId);
+
+            foreach (var item in groupedItems)
+            {
+                if (!productsInDb.TryGetValue(item.ProductId, out var product))
+                {
+                    return BadRequest(ApiResponse<object>.ErrorResult(
+                        $"Sản phẩm ID = {item.ProductId} không tồn tại trong hệ thống!", null, 400
+                    ));
+                }
+
+                if (item.Quantity > product.StockQuantity)
+                {
+                    return BadRequest(ApiResponse<object>.ErrorResult(
+                        $"Sản phẩm '{product.ProductName}' vượt quá tồn kho khả dụng (Xuất: {item.Quantity}, Tồn thực tế: {product.StockQuantity})!",
+                        null,
+                        400
+                    ));
+                }
+            }
+
+            // 2. Lấy UserId nhân viên tạo phiếu từ JWT Token
+            var userIdClaim = User.FindFirst(ClaimTypes.NameIdentifier)?.Value
+                              ?? User.FindFirst("userId")?.Value;
+            int.TryParse(userIdClaim, out int createdByUserId);
+
+            var now = DateTime.UtcNow;
+
+            // 3. Khởi tạo phiếu xuất kho ở trạng thái "Pending" (Chờ duyệt - chưa trừ tồn kho)
+            var receipt = new InventoryReceipt
+            {
+                ReceiptCode = $"PX-{now:yyyyMMddHHmmss}",
+                ReceiptType = "OUTBOUND",
+                Status = "Pending",
+                SupplierId = null,
+                DestinationLocation = request.DestinationArea.Trim(),
+                Note = request.Note?.Trim(),
+                CreatedBy = createdByUserId > 0 ? createdByUserId : 1,
+                CreatedAt = now,
+                UpdatedAt = now,
+                ReceiptDetails = groupedItems.Select(item =>
+                {
+                    var prod = productsInDb[item.ProductId];
+                    return new ReceiptDetail
+                    {
+                        ProductId = item.ProductId,
+                        Sku = prod.Sku,
+                        ProductName = prod.ProductName,
+                        Quantity = item.Quantity,
+                        UnitPrice = prod.SellingPrice,
+                        AvailableStock = prod.StockQuantity
+                    };
+                }).ToList()
+            };
+
+            _context.InventoryReceipts.Add(receipt);
+            await _context.SaveChangesAsync();
+
+            // 4. Map sang InventoryReceiptResponse có sẵn của dự án
+            var responseDto = new InventoryReceiptResponse
+            {
+                Id = receipt.Id,
+                ReceiptCode = receipt.ReceiptCode,
+                ReceiptType = receipt.ReceiptType,
+                Status = receipt.Status,
+                SupplierId = receipt.SupplierId,
+                DestinationLocation = receipt.DestinationLocation,
+                CreatedBy = receipt.CreatedBy,
+                Note = receipt.Note,
+                TotalItems = groupedItems.Count,
+                TotalQuantity = groupedItems.Sum(i => i.Quantity),
+                CreatedAt = receipt.CreatedAt,
+                UpdatedAt = receipt.UpdatedAt,
+                Details = receipt.ReceiptDetails.Select(d =>
+                {
+                    var prod = productsInDb[d.ProductId];
+                    return new ReceiptDetailResponse
+                    {
+                        Id = d.Id,
+                        ProductId = d.ProductId,
+                        Sku = prod.Sku,
+                        ProductName = prod.ProductName,
+                        Quantity = d.Quantity,
+                        UnitPrice = d.UnitPrice,
+                        AvailableStock = prod.StockQuantity
+                    };
+                }).ToList()
+            };
+
+            return StatusCode(201, ApiResponse<InventoryReceiptResponse>.SuccessResult(
+                responseDto,
+                "Tạo phiếu xuất kho thành công! Phiếu đang ở trạng thái Chờ duyệt.",
                 201
             ));
         }
