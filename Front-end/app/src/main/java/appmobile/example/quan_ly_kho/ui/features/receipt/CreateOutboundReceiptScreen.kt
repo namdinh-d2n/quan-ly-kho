@@ -12,6 +12,8 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -46,6 +48,12 @@ fun CreateOutboundReceiptScreen(
     val cartItems by viewModel.cartItems.collectAsState()
     val uiState by viewModel.uiState.collectAsState()
     val scanFeedback by viewModel.scanFeedback.collectAsState()
+    //bổ sung cho +sp
+    var showManualProductDialog by remember { mutableStateOf(false) }
+    val availableProducts by viewModel.availableProducts.collectAsState()
+    val isLoadingProducts by viewModel.isLoadingProducts.collectAsState()
+    val manualSearchQuery by viewModel.manualSearchQuery.collectAsState()
+
 
     var areaDropdownExpanded by remember { mutableStateOf(false) }
     var showBarcodeScanner by remember { mutableStateOf(false) }
@@ -392,6 +400,10 @@ fun CreateOutboundReceiptScreen(
                     Column(
                         modifier = Modifier.padding(14.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
                             text = "DANH SÁCH SẢN PHẨM:",
@@ -400,6 +412,23 @@ fun CreateOutboundReceiptScreen(
                             color = Color(0xFF334155)
                         )
 
+                        IconButton(
+                            onClick = {
+                                viewModel.updateManualSearchQuery("")
+                                viewModel.loadAvailableProducts()
+                                showManualProductDialog = true
+                            },
+                            modifier = Modifier.size(32.dp)
+                        ) {
+                            Icon(
+
+                                imageVector = Icons.Default.Add,
+                                contentDescription = "Chọn sản phẩm thủ công",
+                                tint = Color(0xFF1D61E7)
+                            )
+
+                        }
+                    }
                         // Nút BẮT ĐẦU QUÉT MÃ VẠCH LIÊN TỤC
                         Button(
                             onClick = { showBarcodeScanner = true },
@@ -461,6 +490,19 @@ fun CreateOutboundReceiptScreen(
 
             item { Spacer(modifier = Modifier.height(12.dp)) }
         }
+    }
+    if (showManualProductDialog) {
+        SelectOutboundProductDialog(
+            products = availableProducts,
+            isLoading = isLoadingProducts,
+            searchQuery = manualSearchQuery,
+            onSearchQueryChange = viewModel::updateManualSearchQuery,
+            onSelectProduct = { selected ->
+                viewModel.onManualProductSelected(selected)
+                showManualProductDialog = false
+            },
+            onDismiss = { showManualProductDialog = false }
+        )
     }
 }
 
@@ -645,4 +687,141 @@ private fun OutboundProductItemBox(
             }
         }
     }
+}
+
+@Composable
+private fun SelectOutboundProductDialog(
+    products: List<ManualProductOption>,
+    isLoading: Boolean,
+    searchQuery: String,
+    onSearchQueryChange: (String) -> Unit,
+    onSelectProduct: (ManualProductOption) -> Unit,
+    onDismiss: () -> Unit
+) {
+    val filteredProducts = remember(products, searchQuery) {
+        if (searchQuery.isBlank()) {
+            products
+        } else {
+            val q = searchQuery.trim().lowercase()
+            products.filter {
+                it.name.lowercase().contains(q) || it.sku.lowercase().contains(q)
+            }
+        }
+    }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        shape = RoundedCornerShape(24.dp),
+        containerColor = Color.White,
+        title = {
+            Text(
+                text = "Chọn sản phẩm xuất kho",
+                fontWeight = FontWeight.Bold,
+                style = MaterialTheme.typography.titleLarge
+            )
+        },
+        text = {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 260.dp, max = 440.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                OutlinedTextField(
+                    value = searchQuery,
+                    onValueChange = onSearchQueryChange,
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
+                    placeholder = { Text("Tìm theo tên hoặc SKU...") },
+                    leadingIcon = {
+                        Icon(
+                            imageVector = Icons.Default.Search,
+                            contentDescription = null
+                        )
+                    },
+                    shape = RoundedCornerShape(12.dp)
+                )
+
+                if (isLoading) {
+                    Box(
+                        modifier = Modifier.fillMaxSize(),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        CircularProgressIndicator()
+                    }
+                } else if (filteredProducts.isEmpty()) {
+                    Box(
+                        modifier = Modifier.fillMaxSize(),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = "Không tìm thấy sản phẩm phù hợp",
+                            color = Color(0xFF64748B),
+                            fontSize = 14.sp
+                        )
+                    }
+                } else {
+                    LazyColumn(
+                        modifier = Modifier.fillMaxSize(),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        items(filteredProducts, key = { it.id }) { item ->
+                            val outOfStock = item.stockQuantity <= 0
+                            Card(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable(enabled = !outOfStock) {
+                                        onSelectProduct(item)
+                                    },
+                                shape = RoundedCornerShape(12.dp),
+                                colors = CardDefaults.cardColors(
+                                    containerColor = if (outOfStock) Color(0xFFF8FAFC) else Color.White
+                                ),
+                                border = BorderStroke(1.dp, Color(0xFFE2E8F0))
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(12.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Column(
+                                        modifier = Modifier.weight(1f),
+                                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                                    ) {
+                                        Text(
+                                            text = item.name,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = if (outOfStock) Color(0xFF94A3B8) else Color(0xFF0F172A)
+                                        )
+                                        Text(
+                                            text = "SKU: ${item.sku} • Tồn: ${item.stockQuantity} ${item.unit}",
+                                            fontSize = 12.sp,
+                                            color = if (outOfStock) Color(0xFFEF4444) else Color(0xFF64748B)
+                                        )
+                                    }
+
+                                    Text(
+                                        text = "${String.format("%,.0f", item.sellingPrice)} đ",
+                                        fontWeight = FontWeight.Bold,
+                                        color = if (outOfStock) Color(0xFF94A3B8) else Color(0xFF1D61E7)
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) {
+                Text(
+                    text = "Đóng",
+                    color = Color(0xFF1D61E7),
+                    fontWeight = FontWeight.SemiBold
+                )
+            }
+        }
+    )
 }

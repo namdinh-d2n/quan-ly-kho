@@ -129,5 +129,7 @@ interface ApiService {
     @GET("api/v1/products/{id}")
     suspend fun getProductById(@Path("id") id: Int): Response<ProductDetailResponse>
 
+    @GET("api/v1/inventory-receipts")
+    suspend fun getInventoryReceipts(): Response<ApiResponse<List<InventoryReceiptResponse>>>
 }
 

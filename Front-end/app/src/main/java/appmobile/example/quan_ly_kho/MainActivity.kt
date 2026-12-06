@@ -25,6 +25,7 @@ import appmobile.example.quan_ly_kho.ui.features.auth.LoginViewModel
 import appmobile.example.quan_ly_kho.ui.features.product.AddProductScreen
 import appmobile.example.quan_ly_kho.ui.features.product.EditProductScreen
 import appmobile.example.quan_ly_kho.ui.features.receipt.CreateInboundReceiptScreen
+import appmobile.example.quan_ly_kho.ui.features.receipt.CreateOutboundReceiptViewModel
 import appmobile.example.quan_ly_kho.ui.navigation.MainNavigation
 import appmobile.example.quan_ly_kho.ui.theme.Quan_ly_khoTheme
 
@@ -122,6 +123,7 @@ class MainActivity : ComponentActivity() {
                             }
                         )
                     } else {
+                        val outboundViewModel: CreateOutboundReceiptViewModel = viewModel()
                         when (currentScreen) {
                             "main" -> {
                                 MainNavigation(
@@ -155,6 +157,9 @@ class MainActivity : ComponentActivity() {
                                         } else {
                                             showUnauthorizedToast()
                                         }
+                                    },
+                                    onResetOutboundForm = {
+                                        outboundViewModel.resetForm()
                                     },
                                     onUnauthorizedAccess = {
                                         showUnauthorizedToast()
