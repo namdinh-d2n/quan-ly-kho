@@ -84,7 +84,7 @@ class BarcodeScannerAutomationTest {
 
         if (isAtLoginScreen) {
             composeTestRule.onNodeWithText("Số điện thoại / Email", substring = true)
-                .performTextInput("thuy.tran@megamart.vn")
+                .performTextInput("dang.nguyen@megamart.vn")
             pauseForObservation(800L)
             composeTestRule.onNodeWithText("Mật khẩu", substring = true)
                 .performTextInput("123")
