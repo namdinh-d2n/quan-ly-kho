@@ -33,6 +33,34 @@ namespace SupermarketAPI.Controllers.InventoryReceipts
         /// <summary>
         /// ST-3.01.4: Tạo phiếu nhập/xuất kho ở trạng thái PENDING (Chờ duyệt), chưa tác động tồn kho thực tế.
         /// </summary>
+        /// 
+
+        //[HttpGet]
+        //public async Task<IActionResult> GetReceipts()
+        //{
+        //    var receipts = await _context.InventoryReceipts
+        //        .AsNoTracking()
+        //        .OrderByDescending(r => r.CreatedAt)
+        //        .Select(r => new
+        //        {
+        //            id = r.Id,
+        //            receiptCode = r.ReceiptCode,
+        //            receiptType = r.ReceiptType,
+        //            status = r.Status,
+        //            supplierId = r.SupplierId,
+        //            destinationLocation = r.DestinationLocation,
+        //            createdBy = r.CreatedBy,
+        //            note = r.Note,
+        //            totalItems = r.TotalItems,
+        //            totalQuantity = r.TotalQuantity,
+        //            createdAt = r.CreatedAt,
+        //            updatedAt = r.UpdatedAt
+        //        })
+        //        .ToListAsync();
+
+        //    return Ok(ApiResponse<object>.SuccessResult(receipts, "Lấy danh sách phiếu kho thành công!"));
+        //}
+
         [HttpPost]
         public async Task<IActionResult> CreateReceipt([FromBody] CreateInventoryReceiptRequest dto)
         {
@@ -281,7 +309,7 @@ namespace SupermarketAPI.Controllers.InventoryReceipts
             var receipt = new InventoryReceipt
             {
                 ReceiptCode = $"PX-{now:yyyyMMddHHmmss}",
-                ReceiptType = "Export",
+                ReceiptType = "OUTBOUND",
                 Status = "Pending",
                 SupplierId = null,
                 DestinationLocation = request.DestinationArea.Trim(),
@@ -295,8 +323,11 @@ namespace SupermarketAPI.Controllers.InventoryReceipts
                     return new ReceiptDetail
                     {
                         ProductId = item.ProductId,
+                        Sku = prod.Sku,
+                        ProductName = prod.ProductName,
                         Quantity = item.Quantity,
-                        UnitPrice = prod.SellingPrice
+                        UnitPrice = prod.SellingPrice,
+                        AvailableStock = prod.StockQuantity
                     };
                 }).ToList()
             };

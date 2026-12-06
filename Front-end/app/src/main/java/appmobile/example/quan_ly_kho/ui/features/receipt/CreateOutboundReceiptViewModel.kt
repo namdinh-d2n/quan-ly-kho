@@ -7,6 +7,7 @@ import appmobile.example.quan_ly_kho.data.model.receipt.CreateReceiptDetailReque
 import appmobile.example.quan_ly_kho.data.remote.RetrofitClient
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
@@ -26,7 +27,14 @@ data class OutboundCartItem(
     val isInvalidQty: Boolean
         get() = exportQuantity <= 0
 }
-
+data class ManualProductOption(
+    val id: Int,
+    val name: String,
+    val sku: String,
+    val unit: String = "Cái",
+    val stockQuantity: Int,
+    val sellingPrice: Double
+)
 sealed interface OutboundReceiptUiState {
     object Idle : OutboundReceiptUiState
     object Loading : OutboundReceiptUiState
@@ -76,7 +84,58 @@ class CreateOutboundReceiptViewModel : ViewModel() {
 
     private val _scanFeedback = MutableStateFlow<String?>(null)
     val scanFeedback: StateFlow<String?> = _scanFeedback
+//------------them +chonsp
+private val _availableProducts = MutableStateFlow<List<ManualProductOption>>(emptyList())
+    val availableProducts: StateFlow<List<ManualProductOption>> = _availableProducts.asStateFlow()
 
+    private val _isLoadingProducts = MutableStateFlow(false)
+    val isLoadingProducts: StateFlow<Boolean> = _isLoadingProducts.asStateFlow()
+
+    private val _manualSearchQuery = MutableStateFlow("")
+    val manualSearchQuery: StateFlow<String> = _manualSearchQuery.asStateFlow()
+
+    fun updateManualSearchQuery(query: String) {
+        _manualSearchQuery.value = query
+    }
+
+    fun loadAvailableProducts(forceRefresh: Boolean = false) {
+        if (_isLoadingProducts.value) return
+        if (!forceRefresh && _availableProducts.value.isNotEmpty()) return
+
+        viewModelScope.launch {
+            _isLoadingProducts.value = true
+            try {
+                val response = RetrofitClient.apiService.getProducts()
+                if (response.isSuccessful && response.body()?.success == true) {
+                    val items = response.body()?.data?.items ?: emptyList()
+                    _availableProducts.value = items.map { p ->
+                        ManualProductOption(
+                            id = p.id,
+                            name = p.name,
+                            sku = p.sku,
+                            unit = p.unit?.takeIf { it.isNotBlank() } ?: "Cái",
+                            stockQuantity = p.stock,
+                            sellingPrice = p.price
+                        )
+                    }
+                }
+            } catch (e: Exception) {
+                e.printStackTrace()
+            } finally {
+                _isLoadingProducts.value = false
+            }
+        }
+    }
+
+    fun onManualProductSelected(option: ManualProductOption) {
+        addOrIncrementProduct(
+            productId = option.id,
+            productName = option.name,
+            sku = option.sku,
+            unit = option.unit,
+            availableStock = option.stockQuantity
+        )
+    }
     fun selectArea(area: String) {
         _selectedArea.value = area
     }
@@ -233,6 +292,14 @@ class CreateOutboundReceiptViewModel : ViewModel() {
     }
 
     fun resetState() {
+        _uiState.value = OutboundReceiptUiState.Idle
+    }
+    fun resetForm() {
+        _selectedArea.value = shelfAreas.first()
+        _note.value = ""
+        _cartItems.value = emptyList()
+        _manualSearchQuery.value = ""
+        _scanFeedback.value = null
         _uiState.value = OutboundReceiptUiState.Idle
     }
 }

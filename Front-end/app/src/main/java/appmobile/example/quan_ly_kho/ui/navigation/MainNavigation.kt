@@ -16,12 +16,15 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.viewmodel.compose.viewModel
 
 import appmobile.example.quan_ly_kho.data.model.UserRole
 import appmobile.example.quan_ly_kho.ui.features.dashboard.DashboardScreen
 import appmobile.example.quan_ly_kho.ui.features.product.ProductDetailScreen
 import appmobile.example.quan_ly_kho.ui.features.product.ProductListScreen
 import appmobile.example.quan_ly_kho.ui.features.receipt.CreateOutboundReceiptScreen
+import appmobile.example.quan_ly_kho.ui.features.receipt.CreateOutboundReceiptViewModel
+import androidx.lifecycle.viewmodel.compose.viewModel
 private data class BottomNavItem(
     val key: String,
     val title: String,
@@ -34,7 +37,6 @@ private val navigationItems = listOf(
     BottomNavItem("transactions", "Giao dịch", "⇄"),
     BottomNavItem("settings", "Cài đặt", "⚙")
 )
-
 @Composable
 fun MainNavigation(
     userName: String,
@@ -46,11 +48,15 @@ fun MainNavigation(
     onAddProductClick: () -> Unit = {},
     onProductClick: (appmobile.example.quan_ly_kho.data.model.product.ProductResponse) -> Unit = {},
     onCreateInboundClick: () -> Unit = {},
+    onResetOutboundForm: () -> Unit = {},
     onUnauthorizedAccess: () -> Unit = {},
     onLogout: () -> Unit = {}
-
-) {var showCreateOutbound by remember { mutableStateOf(false) }
+) {
+    var showCreateOutbound by remember { mutableStateOf(false) }
     var selectedProductId by remember { mutableStateOf<Int?>(null) }
+
+    // 1. Tạo 1 instance ViewModel duy nhất dùng chung cho cả TransactionsScreen và CreateOutboundReceiptScreen
+    val outboundViewModel: CreateOutboundReceiptViewModel = viewModel()
 
     var receipts by remember {
         mutableStateOf(
@@ -97,7 +103,9 @@ fun MainNavigation(
                 receipts = listOf(newReceipt) + receipts
                 showCreateOutbound = false
                 onTabSelected("transactions")
-            }
+            },
+            // 2. Truyền đúng outboundViewModel này vào màn hình tạo phiếu
+            viewModel = outboundViewModel
         )
     }
     else {
@@ -162,7 +170,14 @@ fun MainNavigation(
                                 }
                             },
                             onCreateInboundClick = onCreateInboundClick,
-                            onCreateOutboundClick = { showCreateOutbound = true },
+                            onCreateOutboundClick = {
+                                outboundViewModel.resetForm()
+                                showCreateOutbound = true
+                            },
+                            onResetOutboundForm = {
+                                outboundViewModel.resetForm()
+                                onResetOutboundForm()
+                            },
                             onUnauthorizedAccess = onUnauthorizedAccess
                         )
                     }
@@ -202,7 +217,10 @@ private fun TransactionsScreen(
     onApproveReceipt: (String) -> Unit,
     onCreateInboundClick: () -> Unit = {},
     onCreateOutboundClick: () -> Unit = {},
-    onUnauthorizedAccess: () -> Unit
+    onResetOutboundForm: () -> Unit = {},
+    // Thêm tham số vào composable màn hình giao dịch:
+    onUnauthorizedAccess: () -> Unit = {},
+    onLogout: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val canApprove = UserRole.canApproveReceipt(userRole)
@@ -356,7 +374,8 @@ private fun TransactionsScreen(
 
         // NÚT "+ Tạo Phiếu Nhập / Xuất Mới" NẰM NGAY TRÊN TASKBAR
         Button(
-            onClick = { onCreateOutboundClick() },
+            onClick = { onResetOutboundForm()
+                onCreateOutboundClick() },
             modifier = Modifier
                 .fillMaxWidth()
                 .height(50.dp),
