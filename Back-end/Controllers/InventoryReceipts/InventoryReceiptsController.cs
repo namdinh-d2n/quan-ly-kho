@@ -310,11 +310,13 @@ namespace SupermarketAPI.Controllers.InventoryReceipts
             {
                 ReceiptCode = $"PX-{now:yyyyMMddHHmmss}",
                 ReceiptType = "OUTBOUND",
-                Status = "Pending",
+                Status = "PENDING",
                 SupplierId = null,
                 DestinationLocation = request.DestinationArea.Trim(),
                 Note = request.Note?.Trim(),
                 CreatedBy = createdByUserId > 0 ? createdByUserId : 1,
+                TotalItems = groupedItems.Count,
+                TotalQuantity = groupedItems.Sum(i => i.Quantity),
                 CreatedAt = now,
                 UpdatedAt = now,
                 ReceiptDetails = groupedItems.Select(item =>

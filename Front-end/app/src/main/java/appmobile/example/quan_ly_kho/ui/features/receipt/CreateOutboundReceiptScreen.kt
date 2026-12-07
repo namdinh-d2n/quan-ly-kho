@@ -1,5 +1,5 @@
 package appmobile.example.quan_ly_kho.ui.features.receipt
-
+import androidx.compose.ui.platform.testTag
 import android.widget.Toast
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -173,7 +173,9 @@ fun CreateOutboundReceiptScreen(
                         enabled = canSubmit,
                         modifier = Modifier
                             .weight(1.25f)
-                            .height(50.dp),
+                            .height(50.dp)
+                        .testTag("btn_submit_outbound"),
+
                         shape = RoundedCornerShape(10.dp),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = primaryBlue,
@@ -418,7 +420,9 @@ fun CreateOutboundReceiptScreen(
                                 viewModel.loadAvailableProducts()
                                 showManualProductDialog = true
                             },
-                            modifier = Modifier.size(32.dp)
+                            modifier = Modifier
+                                .size(32.dp)
+                                .testTag("btn_add_manual_product")
                         ) {
                             Icon(
 
@@ -470,7 +474,8 @@ fun CreateOutboundReceiptScreen(
                                     text = "Chưa có sản phẩm nào trong phiếu xuất.\nNhấn nút quét mã vạch phía trên để thêm hàng.",
                                     fontSize = 13.sp,
                                     color = textMuted,
-                                    textAlign = TextAlign.Center
+                                    textAlign = TextAlign.Center,
+                                    modifier = Modifier.testTag("empty_cart_message")
                                 )
                             }
                         } else {
@@ -632,7 +637,9 @@ private fun OutboundProductItemBox(
                                     color = if (hasError) Color(0xFFDC2626) else Color(0xFF1E293B),
                                     textAlign = TextAlign.Center
                                 ),
-                                modifier = Modifier.fillMaxWidth()
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testTag("input_quantity_${item.productId}")
                             )
                         }
                     }
@@ -665,7 +672,8 @@ private fun OutboundProductItemBox(
             Text(
                 text = "Tồn kho khả dụng: ${item.availableStock}",
                 fontSize = 12.sp,
-                color = Color(0xFF475569)
+                color = Color(0xFF475569),
+                modifier = Modifier.testTag("text_stock_${item.productId}")
             )
 
             if (item.isOverStock) {
@@ -730,7 +738,9 @@ private fun SelectOutboundProductDialog(
                 OutlinedTextField(
                     value = searchQuery,
                     onValueChange = onSearchQueryChange,
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("input_manual_product_search"),
                     singleLine = true,
                     placeholder = { Text("Tìm theo tên hoặc SKU...") },
                     leadingIcon = {
