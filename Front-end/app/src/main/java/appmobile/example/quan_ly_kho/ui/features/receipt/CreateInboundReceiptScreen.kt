@@ -24,6 +24,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
@@ -150,7 +151,8 @@ fun CreateInboundReceiptScreen(
                         onClick = onBackClick,
                         modifier = Modifier
                             .weight(1f)
-                            .height(50.dp),
+                            .height(50.dp)
+                            .testTag("btn_cancel_receipt"),
                         shape = RoundedCornerShape(10.dp),
                         enabled = !isSubmitting,
                         colors = ButtonDefaults.buttonColors(
@@ -172,7 +174,8 @@ fun CreateInboundReceiptScreen(
                         onClick = { viewModel.submitInboundReceipt() },
                         modifier = Modifier
                             .weight(1.3f)
-                            .height(50.dp),
+                            .height(50.dp)
+                            .testTag("btn_submit_receipt"),
                         shape = RoundedCornerShape(10.dp),
                         enabled = !isSubmitting,
                         colors = ButtonDefaults.buttonColors(
@@ -204,7 +207,8 @@ fun CreateInboundReceiptScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
-                .padding(horizontal = 16.dp),
+                .padding(horizontal = 16.dp)
+                .testTag("lazy_column_receipt"),
             verticalArrangement = Arrangement.spacedBy(14.dp),
             contentPadding = PaddingValues(vertical = 16.dp)
         ) {
@@ -304,6 +308,7 @@ fun CreateInboundReceiptScreen(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .menuAnchor(MenuAnchorType.PrimaryNotEditable)
+                                .testTag("dropdown_supplier")
                         )
 
                         ExposedDropdownMenu(
@@ -422,7 +427,8 @@ fun CreateInboundReceiptScreen(
                         )
                         TextButton(
                             onClick = { showProductPickerDialog = true },
-                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
+                            modifier = Modifier.testTag("btn_open_product_picker")
                         ) {
                             Icon(
                                 imageVector = Icons.Default.Add,
@@ -447,7 +453,8 @@ fun CreateInboundReceiptScreen(
                         onClick = { showProductPickerDialog = true },
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(44.dp),
+                            .height(44.dp)
+                            .testTag("btn_scan_barcode_receipt"),
                         shape = RoundedCornerShape(8.dp),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = Color(0xFFF3F5F9),
@@ -705,7 +712,9 @@ private fun InboundReceiptItemCard(
                         onClick = onDecrement,
                         shape = RoundedCornerShape(6.dp),
                         color = Color(0xFFF1F3F6),
-                        modifier = Modifier.size(32.dp)
+                        modifier = Modifier
+                            .size(32.dp)
+                            .testTag("btn_dec_qty")
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Icon(
@@ -740,14 +749,18 @@ private fun InboundReceiptItemCard(
                             focusedContainerColor = Color.White,
                             unfocusedContainerColor = Color.White
                         ),
-                        modifier = Modifier.width(64.dp)
+                        modifier = Modifier
+                            .width(64.dp)
+                            .testTag("input_qty")
                     )
 
                     Surface(
                         onClick = onIncrement,
                         shape = RoundedCornerShape(6.dp),
                         color = Color(0xFFF1F3F6),
-                        modifier = Modifier.size(32.dp)
+                        modifier = Modifier
+                            .size(32.dp)
+                            .testTag("btn_inc_qty")
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Icon(
@@ -787,7 +800,9 @@ private fun InboundReceiptItemCard(
                         focusedBorderColor = PrimaryBlue,
                         unfocusedBorderColor = BorderGray
                     ),
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier
+                        .weight(1f)
+                        .testTag("input_unit_price")
                 )
 
                 OutlinedTextField(
@@ -804,7 +819,9 @@ private fun InboundReceiptItemCard(
                         focusedBorderColor = PrimaryBlue,
                         unfocusedBorderColor = BorderGray
                     ),
-                    modifier = Modifier.width(105.dp)
+                    modifier = Modifier
+                        .width(105.dp)
+                        .testTag("input_expiry_date")
                 )
             }
 
@@ -873,7 +890,9 @@ private fun ProductPickerDialog(
                         focusedBorderColor = PrimaryBlue,
                         unfocusedBorderColor = BorderGray
                     ),
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("input_search_product_dialog")
                 )
 
                 if (filteredProducts.isEmpty()) {
@@ -895,6 +914,7 @@ private fun ProductPickerDialog(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .clickable { onSelectProduct(product) }
+                                    .testTag("item_product_picker")
                             ) {
                                 Row(
                                     modifier = Modifier.padding(10.dp),
