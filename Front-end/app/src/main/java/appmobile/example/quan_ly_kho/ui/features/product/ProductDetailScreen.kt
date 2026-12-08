@@ -21,12 +21,15 @@ import appmobile.example.quan_ly_kho.R
 import coil.compose.AsyncImage
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Edit
+import appmobile.example.quan_ly_kho.data.model.product.ProductDetailResponse
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ProductDetailScreen(
     productId: Int,
     onBackClick: () -> Unit,
+    onEditClick: ((ProductDetailResponse) -> Unit)? = null,
     viewModel: ProductDetailViewModel = viewModel()
 ) {
     val uiState by viewModel.uiState.collectAsState()
@@ -60,6 +63,18 @@ fun ProductDetailScreen(
                             contentDescription = "Quay lại",
                             tint = textDark
                         )
+                    }
+                },
+                actions = {
+                    val successState = uiState as? ProductDetailUiState.Success
+                    if (onEditClick != null && successState != null) {
+                        IconButton(onClick = { onEditClick(successState.product) }) {
+                            Icon(
+                                imageVector = Icons.Filled.Edit,
+                                contentDescription = "Chỉnh sửa sản phẩm",
+                                tint = primaryBlue
+                            )
+                        }
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.White)
