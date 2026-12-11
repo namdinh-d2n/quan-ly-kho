@@ -9,6 +9,9 @@ import appmobile.example.quan_ly_kho.data.model.receipt.InventoryReceiptResponse
 import appmobile.example.quan_ly_kho.data.model.supplier.SupplierResponse
 import appmobile.example.quan_ly_kho.data.remote.ApiService
 import appmobile.example.quan_ly_kho.data.remote.RetrofitClient
+import java.text.ParsePosition
+import java.text.SimpleDateFormat
+import java.util.Locale
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -63,6 +66,9 @@ class CreateInboundReceiptViewModel(
     private val _note = MutableStateFlow("")
     val note: StateFlow<String> = _note.asStateFlow()
 
+    private val _receiptCodes = MutableStateFlow<Map<String, String>>(emptyMap())
+    val receiptCodes: StateFlow<Map<String, String>> = _receiptCodes.asStateFlow()
+
     private val _selectedItems = MutableStateFlow<List<InboundReceiptItemState>>(emptyList())
     val selectedItems: StateFlow<List<InboundReceiptItemState>> = _selectedItems.asStateFlow()
 
@@ -91,6 +97,50 @@ class CreateInboundReceiptViewModel(
                 )
             } finally {
                 _isLoadingOptions.value = false
+            }
+        }
+    }
+
+    fun refreshProducts() {
+        viewModelScope.launch {
+            _isLoadingOptions.value = true
+            try {
+                val response = apiService.getProducts()
+                if (response.isSuccessful && response.body()?.success == true) {
+                    _availableProducts.value = response.body()?.data?.items ?: emptyList()
+                } else {
+                    _uiState.value = CreateInboundUiState.Error(
+                        response.body()?.message?.ifBlank { null }
+                            ?: "Không thể tải danh sách sản phẩm"
+                    )
+                }
+            } catch (e: Exception) {
+                _uiState.value = CreateInboundUiState.Error(
+                    "Không thể tải danh sách sản phẩm: ${e.localizedMessage ?: "Lỗi mạng"}"
+                )
+            } finally {
+                _isLoadingOptions.value = false
+            }
+        }
+    }
+
+    fun loadNextReceiptCode(receiptType: String) {
+        viewModelScope.launch {
+            try {
+                val response = apiService.getNextReceiptCode(receiptType)
+                val code = response.body()?.data
+                if (response.isSuccessful && response.body()?.success == true && !code.isNullOrBlank()) {
+                    _receiptCodes.update { it + (receiptType to code) }
+                } else {
+                    _uiState.value = CreateInboundUiState.Error(
+                        response.body()?.message?.ifBlank { null }
+                            ?: "Không thể tải mã phiếu tiếp theo"
+                    )
+                }
+            } catch (e: Exception) {
+                _uiState.value = CreateInboundUiState.Error(
+                    "Không thể tải mã phiếu tiếp theo: ${e.localizedMessage ?: "Lỗi mạng"}"
+                )
             }
         }
     }
@@ -140,7 +190,7 @@ class CreateInboundReceiptViewModel(
                     unit = product.unit,
                     availableStock = product.stock,
                     quantity = quantityToAdd,
-                    unitPrice = unitPrice ?: product.price,
+                    unitPrice = unitPrice ?: product.importPrice,
                     expiryDate = expiryDate
                 )
             }
@@ -225,6 +275,25 @@ class CreateInboundReceiptViewModel(
             return
         }
 
+        val invalidPriceItem = items.firstOrNull { it.unitPrice <= 0 || !it.unitPrice.isFinite() }
+        if (invalidPriceItem != null) {
+            _uiState.value = CreateInboundUiState.Error(
+                "Đơn giá nhập của '${invalidPriceItem.productName}' phải lớn hơn 0!"
+            )
+            return
+        }
+
+        val invalidExpiryItem = items.firstOrNull { item ->
+            val expiryDate = item.expiryDate?.trim().orEmpty()
+            expiryDate.isNotEmpty() && !isValidExpiryDate(expiryDate)
+        }
+        if (invalidExpiryItem != null) {
+            _uiState.value = CreateInboundUiState.Error(
+                "Hạn sử dụng của '${invalidExpiryItem.productName}' phải đúng định dạng YYYY-MM-DD!"
+            )
+            return
+        }
+
         viewModelScope.launch {
             _uiState.value = CreateInboundUiState.Loading
             try {
@@ -278,5 +347,14 @@ class CreateInboundReceiptViewModel(
         _note.value = ""
         _selectedItems.value = emptyList()
         _uiState.value = CreateInboundUiState.Idle
+    }
+
+    private fun isValidExpiryDate(value: String): Boolean {
+        if (!Regex("^[0-9]{4}-[0-9]{2}-[0-9]{2}$").matches(value)) return false
+        val formatter = SimpleDateFormat("yyyy-MM-dd", Locale.ROOT).apply {
+            isLenient = false
+        }
+        val position = ParsePosition(0)
+        return formatter.parse(value, position) != null && position.index == value.length
     }
 }
