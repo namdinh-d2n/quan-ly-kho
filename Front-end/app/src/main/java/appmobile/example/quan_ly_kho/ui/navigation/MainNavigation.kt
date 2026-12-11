@@ -80,7 +80,25 @@ fun MainNavigation(
     if (selectedProductId != null) {
         ProductDetailScreen(
             productId = selectedProductId!!,
-            onBackClick = { selectedProductId = null }
+            onBackClick = { selectedProductId = null },
+            onEditClick = { detail ->
+                selectedProductId = null
+                onProductClick(
+                    ProductResponse(
+                        id = detail.id,
+                        name = detail.name,
+                        sku = detail.sku,
+                        barcode = detail.barcode,
+                        unit = detail.unit,
+                        categoryId = 0,
+                        categoryName = detail.categoryName ?: "",
+                        price = detail.sellingPrice,
+                        stock = detail.stock,
+                        minStock = detail.minStockLevel,
+                        imageUrl = detail.imageUrl
+                    )
+                )
+            }
         )
     } else if (showCreateOutbound) {
         CreateOutboundReceiptScreen(

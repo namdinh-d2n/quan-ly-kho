@@ -72,6 +72,8 @@ dependencies {
     // Android Core
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.runtime.ktx)
+    implementation(libs.androidx.rules)
+    implementation(libs.androidx.uiautomator)
     implementation(libs.play.services.games.v2)
 
     // Unit Test
