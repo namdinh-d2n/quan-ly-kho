@@ -32,6 +32,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import appmobile.example.quan_ly_kho.data.model.product.ProductResponse
+import appmobile.example.quan_ly_kho.ui.features.stocktake.StocktakeCountScreen
+
 private data class BottomNavItem(
     val key: String,
     val title: String,
@@ -233,7 +236,10 @@ fun MainNavigation(
                                 stocktakeViewModel.openCreateForm()
                                 onTabSelected("create_stocktake")
                             },
-                            onSessionClick = { /* Mở màn chi tiết nếu cần */ }
+                            onSessionClick = { session ->
+                                stocktakeViewModel.loadSessionDetails(session.sessionId)
+                                onTabSelected("stocktake_count")
+                            }
                         )
                     }
 
@@ -244,7 +250,12 @@ fun MainNavigation(
                         )
                     }
 
-
+                    "stocktake_count" -> {
+                        StocktakeCountScreen(
+                            viewModel = stocktakeViewModel,
+                            onBackClick = { onTabSelected("stocktake") }
+                        )
+                    }
                 }
             }
         }
