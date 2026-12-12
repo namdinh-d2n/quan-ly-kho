@@ -5,9 +5,12 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
@@ -23,6 +26,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -35,6 +39,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import appmobile.example.quan_ly_kho.data.local.SessionManager
 import appmobile.example.quan_ly_kho.data.model.product.ProductResponse
+import kotlinx.coroutines.launch
 import java.util.Locale
 
 private val PrimaryBlue = Color(0xFF1D61E7)
@@ -44,7 +49,7 @@ private val BorderGray = Color(0xFFE2E5EC)
 private val TextDark = Color(0xFF1A1D26)
 private val TextMuted = Color(0xFF6B7280)
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun CreateInboundReceiptScreen(
     onBackClick: () -> Unit,
@@ -124,6 +129,7 @@ fun CreateInboundReceiptScreen(
     }
 
     Scaffold(
+        modifier = Modifier.imePadding(),
         containerColor = ScreenBg,
         topBar = {
             Surface(color = Color.White, shadowElevation = 1.dp) {
@@ -226,7 +232,7 @@ fun CreateInboundReceiptScreen(
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
-                .imePadding()
+                .imeNestedScroll()
                 .padding(innerPadding)
                 .padding(horizontal = 16.dp)
                 .testTag("lazy_column_receipt"),
@@ -712,6 +718,11 @@ private fun InboundReceiptItemCard(
     onExpiryChange: (String) -> Unit,
     onRemove: () -> Unit
 ) {
+    val coroutineScope = rememberCoroutineScope()
+    val quantityBringIntoViewRequester = remember(item.productId) { BringIntoViewRequester() }
+    val priceBringIntoViewRequester = remember(item.productId) { BringIntoViewRequester() }
+    val expiryBringIntoViewRequester = remember(item.productId) { BringIntoViewRequester() }
+
     var priceText by remember(item.productId) {
         mutableStateOf(if (item.unitPrice > 0) item.unitPrice.toLong().toString() else "0")
     }
@@ -815,6 +826,14 @@ private fun InboundReceiptItemCard(
                             unfocusedContainerColor = Color.White
                         ),
                         modifier = Modifier
+                            .bringIntoViewRequester(quantityBringIntoViewRequester)
+                            .onFocusChanged { focusState ->
+                                if (focusState.isFocused) {
+                                    coroutineScope.launch {
+                                        quantityBringIntoViewRequester.bringIntoView()
+                                    }
+                                }
+                            }
                             .width(64.dp)
                             .testTag("input_qty")
                     )
@@ -867,6 +886,14 @@ private fun InboundReceiptItemCard(
                         unfocusedBorderColor = BorderGray
                     ),
                     modifier = Modifier
+                        .bringIntoViewRequester(priceBringIntoViewRequester)
+                        .onFocusChanged { focusState ->
+                            if (focusState.isFocused) {
+                                coroutineScope.launch {
+                                    priceBringIntoViewRequester.bringIntoView()
+                                }
+                            }
+                        }
                         .weight(1f)
                         .testTag("input_unit_price")
                 )
@@ -888,6 +915,14 @@ private fun InboundReceiptItemCard(
                         unfocusedBorderColor = BorderGray
                     ),
                     modifier = Modifier
+                        .bringIntoViewRequester(expiryBringIntoViewRequester)
+                        .onFocusChanged { focusState ->
+                            if (focusState.isFocused) {
+                                coroutineScope.launch {
+                                    expiryBringIntoViewRequester.bringIntoView()
+                                }
+                            }
+                        }
                         .width(120.dp)
                         .testTag("input_expiry_date")
                 )
