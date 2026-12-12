@@ -11,6 +11,7 @@ import appmobile.example.quan_ly_kho.data.remote.ApiService
 import appmobile.example.quan_ly_kho.data.remote.RetrofitClient
 import java.text.ParsePosition
 import java.text.SimpleDateFormat
+import java.util.Calendar
 import java.util.Locale
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -289,7 +290,7 @@ class CreateInboundReceiptViewModel(
         }
         if (invalidExpiryItem != null) {
             _uiState.value = CreateInboundUiState.Error(
-                "Hạn sử dụng của '${invalidExpiryItem.productName}' phải đúng định dạng YYYY-MM-DD!"
+                "Hạn sử dụng của '${invalidExpiryItem.productName}' phải đúng định dạng YYYY-MM-DD và không được là ngày đã qua!"
             )
             return
         }
@@ -355,6 +356,15 @@ class CreateInboundReceiptViewModel(
             isLenient = false
         }
         val position = ParsePosition(0)
-        return formatter.parse(value, position) != null && position.index == value.length
+        val parsedDate = formatter.parse(value, position) ?: return false
+        if (position.index != value.length) return false
+
+        val today = Calendar.getInstance().apply {
+            set(Calendar.HOUR_OF_DAY, 0)
+            set(Calendar.MINUTE, 0)
+            set(Calendar.SECOND, 0)
+            set(Calendar.MILLISECOND, 0)
+        }.time
+        return !parsedDate.before(today)
     }
 }

@@ -110,4 +110,16 @@ class CreateInboundReceiptViewModelTest {
 
         assertTrue(viewModel.uiState.value is CreateInboundUiState.Error)
     }
+
+    @Test
+    fun submitInboundReceipt_rejectsPastExpiryDate() {
+        val viewModel = CreateInboundReceiptViewModel(autoLoad = false)
+        viewModel.selectSupplier(SupplierResponse(supplierId = 1, supplierName = "Vinamilk"))
+        viewModel.addOrAccumulateProduct(sampleProduct1)
+        viewModel.updateItemExpiryDate(productId = 1, expiryDate = "2020-01-01")
+
+        viewModel.submitInboundReceipt()
+
+        assertTrue(viewModel.uiState.value is CreateInboundUiState.Error)
+    }
 }
